@@ -1498,25 +1498,45 @@
         }
 
         /**
-         * 计算两个 RGB 颜色的欧氏距离平方，用于颜色近似比较。
+         * 把 sRGB 十六进制颜色转换到 CIE Lab 空间（D65 白点）。
+         * Lab 是感知均匀色彩空间，在其上计算的距离更接近人眼实际感受。
          */
-        function getColorDistance(rgb1, rgb2) {
-            return Math.pow(rgb1[0] - rgb2[0], 2) + Math.pow(rgb1[1] - rgb2[1], 2) + Math.pow(rgb1[2] - rgb2[2], 2);
+        function rgbToLab(hex) {
+            const srgb = hexToRgb(hex).map(v => {
+                const c = v / 255;
+                return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            });
+            let x = (srgb[0] * 0.4124 + srgb[1] * 0.3576 + srgb[2] * 0.1805) / 0.95047;
+            let y = (srgb[0] * 0.2126 + srgb[1] * 0.7152 + srgb[2] * 0.0722) / 1.00000;
+            let z = (srgb[0] * 0.0193 + srgb[1] * 0.1192 + srgb[2] * 0.9505) / 1.08883;
+            const f = t => t > 0.008856 ? Math.cbrt(t) : (7.787 * t + 16 / 116);
+            x = f(x); y = f(y); z = f(z);
+            return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+        }
+
+        // 调色板色的 Lab 值是固定的，预先算好避免每次导入重复转换
+        const PALETTE_LAB = COLOR_DATA.map(c => rgbToLab(c.value));
+
+        /**
+         * 计算两个 Lab 颜色的感知色差 ΔE76（CIE 1976 欧氏距离）。
+         */
+        function getColorDistance(lab1, lab2) {
+            return Math.pow(lab1[0] - lab2[0], 2) + Math.pow(lab1[1] - lab2[1], 2) + Math.pow(lab1[2] - lab2[2], 2);
         }
 
         /**
-         * 返回调色板中与目标色最接近的颜色；若目标已是合法色则直接按 ID 反查。
+         * 返回调色板中与目标色感知最接近的颜色；若目标已是合法色则直接按 ID 反查。
          */
         function findClosestColor(targetHex) {
             targetHex = targetHex.toUpperCase();
             if (colorToPasterId[targetHex]) {
                 return pasterIdToColor[colorToPasterId[targetHex]];
             }
-            const targetRgb = hexToRgb(targetHex);
+            const targetLab = rgbToLab(targetHex);
             let minDistance = Infinity;
             let closestColor = COLOR_DATA[17].value;
-            COLOR_DATA.forEach(c => {
-                const dist = getColorDistance(targetRgb, hexToRgb(c.value));
+            COLOR_DATA.forEach((c, i) => {
+                const dist = getColorDistance(targetLab, PALETTE_LAB[i]);
                 if (dist < minDistance) { minDistance = dist; closestColor = c.value; }
             });
             return closestColor;
