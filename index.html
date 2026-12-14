@@ -1646,11 +1646,33 @@
 
         // === 撤销 / 重做 ===
         /**
+         * 判断两个矩阵快照是否完全一致（尺寸与每格颜色都相同）。
+         */
+        function isMatrixEqual(a, b) {
+            if (a === b) return true;
+            if (!a || !b) return false;
+            if (a.length !== b.length) return false;
+            for (let r = 0; r < a.length; r++) {
+                const rowA = a[r], rowB = b[r];
+                if (rowA.length !== rowB.length) return false;
+                for (let c = 0; c < rowA.length; c++) {
+                    if (rowA[c] !== rowB[c]) return false;
+                }
+            }
+            return true;
+        }
+
+        /**
          * 把当前矩阵快照压入撤销栈（上限 20 步），同时清空重做栈。
+         * 若当前画板与栈顶快照完全一致（例如对称翻转、空白画板清空等无实际变化的操作），
+         * 则不压入冗余记录，避免多次撤销停留在同一画面。
          */
         function pushUndo() {
-            undoStack.push(currentMatrix.map(row => row.slice()));
-            if (undoStack.length > MAX_UNDO) undoStack.shift();
+            const topSnapshot = undoStack[undoStack.length - 1];
+            if (!isMatrixEqual(currentMatrix, topSnapshot)) {
+                undoStack.push(currentMatrix.map(row => row.slice()));
+                if (undoStack.length > MAX_UNDO) undoStack.shift();
+            }
             redoStack.length = 0;
             updateUndoButtons();
         }
