@@ -1,0 +1,4969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>诛仙世界个人主页画板_性能版</title>
+    <link rel="icon" href="诛仙世界个人主页画板图标2.png" type="image/png">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+            padding: 15px;
+            background-color: #1e1e1e;
+            color: white;
+            font-family: monospace;
+            height: 100vh;
+            gap: 10px;
+            overflow: hidden;
+            user-select: none;
+            /* 新增这行，防止拖拽时选中文字 */
+        }
+
+        /* === 顶部控制区 === */
+        .header {
+            display: flex;
+            gap: 15px;
+            flex-shrink: 0;
+        }
+
+        .header-left {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 931px;
+        }
+
+        .header-right {
+            min-width: 400px;
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            background: #2c2c2c;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .toolbar-sub {
+            padding: 8px 10px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 10px;
+            border-right: 1px solid #444;
+        }
+
+        .toolbar-group:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+
+        .toolbar-group.no-border {
+            border-right: none;
+            padding-right: 0;
+        }
+
+        .toolbar input[type="number"] {
+            width: 55px;
+            padding: 4px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #111;
+            color: white;
+            text-align: center;
+        }
+
+        .toolbar select {
+            padding: 5px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #111;
+            color: white;
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .btn {
+            padding: 6px 12px;
+            background-color: #444;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background-color: #555;
+        }
+
+        .btn.primary {
+            background-color: #4CAF50;
+        }
+
+        .btn.primary:hover {
+            background-color: #45a049;
+        }
+
+        .btn-small {
+            padding: 4px 6px;
+            font-size: 12px;
+            background-color: #383838;
+            border: 1px solid #555;
+            min-width: 30px;
+        }
+
+        .btn-small:hover {
+            background-color: #505050;
+        }
+
+        .btn-minus {
+            background-color: #4a2c2c;
+            border-color: #663333;
+        }
+
+        .btn-minus:hover {
+            background-color: #663333;
+        }
+
+        .palette {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            background: #2c2c2c;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .color-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+        }
+
+        .color-btn.eraser {
+            background: repeating-linear-gradient(45deg, #555, #555 4px, #777 4px, #777 8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        /* === 中间主体区域 (侧边栏 + 画布) === */
+        .main-body {
+            display: flex;
+            flex: 1;
+            gap: 10px;
+            min-height: 0;
+        }
+
+        /* === 左侧素材库 === */
+        .sidebar {
+            width: 350px;
+            flex-shrink: 0;
+            background: #2c2c2c;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #4CAF50;
+            padding: 12px;
+            border-bottom: 1px solid #444;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .asset-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            /* 改为 Grid 两列布局 */
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            align-content: start;
+            gap: 8px;
+            scrollbar-width: none;
+            /* Firefox */
+            -ms-overflow-style: none;
+            /* IE/Edge */
+        }
+
+        .asset-list::-webkit-scrollbar {
+            display: none;
+        }
+
+        .asset-card {
+            max-width: 160px;
+            background: #1e1e1e;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 6px;
+            cursor: grab;
+            text-align: center;
+            transition: border-color 0.2s;
+            position: relative;
+        }
+
+        .asset-card:hover {
+            border-color: #2196F3;
+        }
+
+        .asset-card:active {
+            cursor: grabbing;
+        }
+
+        .asset-thumb {
+            width: 100%;
+            height: 60px;
+            background: #111;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+
+        .asset-thumb img {
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+
+        .asset-name {
+            font-size: 11px;
+            color: #ccc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .asset-del {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #f44336;
+            border: none;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .asset-card:hover .asset-del {
+            display: flex;
+        }
+
+        .asset-add {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 70px;
+            /* 稍微矮一点 */
+            border: 1px dashed #666;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #888;
+            transition: all 0.2s;
+            background: #222;
+            grid-column: 1 / -1;
+            /* 跨越所有列（占满一行） */
+        }
+
+        .asset-add:hover {
+            border-color: #4CAF50;
+            color: #4CAF50;
+            background: #2a2a2a;
+        }
+
+        .asset-add span {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        /* === 右侧统计面板 === */
+        .stats-box {
+            flex: 1;
+            background: #2c2c2c;
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .stats {
+            font-size: 13px;
+            color: #ccc;
+            overflow-y: auto;
+        }
+
+        /* === 画布区 === */
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            min-width: 0;
+            position: relative;
+        }
+
+        .canvas-wrapper {
+            flex: 1;
+            min-width: 0;
+            background: #111;
+            border-radius: 8px;
+            overflow: auto;
+            padding: 20px;
+            display: flex;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+
+        /* 画布平移：按住配置的手键拖动时切换为抓手光标 */
+        .canvas-wrapper.pan-ready {
+            cursor: grab;
+        }
+
+        .canvas-wrapper.panning,
+        .canvas-wrapper.panning .cell {
+            cursor: grabbing !important;
+        }
+
+        /* 右下角悬浮缩放控件 */
+        #viewControls {
+            position: absolute;
+            right: 14px;
+            bottom: 14px;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            padding: 3px;
+            background: rgba(30, 30, 30, 0.92);
+            border: 1px solid #444;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        #viewControls button {
+            background: transparent;
+            border: none;
+            color: #ddd;
+            font-size: 13px;
+            line-height: 1;
+            padding: 5px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #viewControls button:hover {
+            background: #444;
+            color: #fff;
+        }
+
+        #viewControls .vc-pct {
+            min-width: 52px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+
+        #grid {
+            --cell-size: 18px;
+            display: grid;
+            gap: 0;
+            margin: auto;
+            position: relative;
+            border: 1px solid #333;
+            background-color: #222;
+            background-image:
+                linear-gradient(45deg, #2c2c2c 25%, transparent 25%, transparent 75%, #2c2c2c 75%, #2c2c2c),
+                linear-gradient(45deg, #2c2c2c 25%, transparent 25%, transparent 75%, #2c2c2c 75%, #2c2c2c);
+            background-size: calc(var(--cell-size) * 2) calc(var(--cell-size) * 2);
+            background-position: 0 0, var(--cell-size) var(--cell-size);
+        }
+
+        #grid::after {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            right: -1px;
+            bottom: -1px;
+            pointer-events: none;
+            z-index: 10;
+            background-image:
+                linear-gradient(to right, #333 1px, transparent 1px),
+                linear-gradient(to bottom, #333 1px, transparent 1px);
+            background-size: var(--cell-size) var(--cell-size);
+            background-position: 0 0;
+            border-right: 1px solid #333;
+            border-bottom: 1px solid #333;
+        }
+
+        .cell {
+            cursor: crosshair;
+            background-color: transparent;
+            /* 不要给每个格子加 transform: translateZ(0)：上万格时会各自成为
+               独立合成层，显存与合成开销极高。hover 的 outline 本身不必提升层。 */
+        }
+
+        .cell:hover {
+            outline: 1px solid rgba(255, 255, 255, 0.6);
+            outline-offset: -1px;
+            position: relative;
+            z-index: 20;
+        }
+
+        /* 右键高亮 */
+        .cell.highlight-row,
+        .cell.highlight-col {
+            box-shadow: inset 0 0 0 1px #ff9800;
+            z-index: 15;
+        }
+
+        .cell.highlight-row {
+            background-image: linear-gradient(rgba(255, 152, 0, 0.15), rgba(255, 152, 0, 0.15));
+        }
+
+        .cell.highlight-col {
+            background-image: linear-gradient(rgba(255, 152, 0, 0.15), rgba(255, 152, 0, 0.15));
+        }
+
+        body.mode-fill #grid .cell {
+            cursor: copy;
+        }
+
+        body.mode-recolor #grid .cell {
+            cursor: pointer;
+        }
+
+        /* 拖拽落点预览框 */
+        #dragPreview {
+            position: absolute;
+            pointer-events: none;
+            border: 2px dashed #2196F3;
+            /* 背景色保留作为底层底纹，同时支持背景图 */
+            background-color: rgba(33, 150, 243, 0.2);
+            background-size: 100% 100%;
+            image-rendering: pixelated;
+            z-index: 9999;
+            display: none;
+            opacity: 0.5;
+            /* 稍微半透明 */
+        }
+
+        /* === 通用悬浮与菜单 === */
+        #cellTooltip {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 0, 0, 0.88);
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            color: #fff;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+
+        #cellTooltip .swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            border: 1px solid #888;
+            flex-shrink: 0;
+        }
+
+        #cellTooltip .swatch.transparent {
+            background: repeating-linear-gradient(45deg, #555, #555 3px, #777 3px, #777 6px);
+        }
+
+        #contextMenu {
+            position: fixed;
+            z-index: 10005;
+            background: #2c2c2c;
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+            display: none;
+            user-select: none;
+        }
+
+        .ctx-grid {
+            display: grid;
+            grid-template-columns: 36px 36px 36px;
+            grid-template-rows: 36px 36px 36px;
+            gap: 4px;
+        }
+
+        .ctx-btn {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #383838;
+            border: 1px solid #555;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .ctx-btn:hover {
+            background: #2196F3;
+            border-color: #2196F3;
+        }
+
+        .ctx-coords {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 11px;
+            color: #aaa;
+            font-weight: bold;
+        }
+
+        /* === 下载模态框 === */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10001;
+            background: rgba(0, 0, 0, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-box {
+            background: #2c2c2c;
+            border: 1px solid #555;
+            border-radius: 10px;
+            padding: 22px 24px;
+            min-width: 400px;
+            max-width: 90vw;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+        }
+
+        .modal-box h3 {
+            margin: 0 0 14px 0;
+            font-size: 15px;
+            color: #4CAF50;
+        }
+
+        .modal-box .hint {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .modal-box input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background: #111;
+            color: #fff;
+            font-size: 14px;
+            font-family: monospace;
+            outline: none;
+        }
+
+        .modal-actions {
+            margin-top: 16px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .modal-actions .btn {
+            min-width: 80px;
+        }
+
+        #fileInput,
+        #assetFileInput {
+            display: none;
+        }
+
+        /* 拖拽临时工具栏 */
+        #dragToolbar {
+            position: fixed;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(44, 44, 44, 0.9);
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 8px;
+            display: none;
+            /* 默认隐藏 */
+            gap: 8px;
+            z-index: 10050;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+        }
+
+        .drag-tool-btn {
+            padding: 10px 16px;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 6px;
+            color: #ccc;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: default;
+            /* 不允许点击，只能悬停 */
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .drag-tool-btn.active {
+            border-color: #2196F3;
+            color: #fff;
+            background: rgba(33, 150, 243, 0.2);
+            box-shadow: 0 0 10px rgba(33, 150, 243, 0.5);
+        }
+
+        /* 分类栏 */
+        .category-bar {
+            display: flex;
+            flex-wrap: wrap;
+            /* 核心：允许自动换行 */
+            gap: 6px;
+            padding: 8px 10px;
+            border-bottom: 1px solid #444;
+
+            /* 限制最大高度，防止分类太多把列表挤没 */
+            max-height: 120px;
+            overflow-y: auto;
+            scrollbar-width: none;
+            /* 隐藏滚动条 */
+        }
+
+        .category-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .category-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 8px;
+            background: #333;
+            border: 1px solid #555;
+            border-radius: 4px;
+            color: #aaa;
+            font-size: 12px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .category-btn:hover {
+            background: #444;
+        }
+
+        .category-btn.active {
+            background: #2196F3;
+            border-color: #2196F3;
+            color: #fff;
+        }
+
+        /* 拖拽悬停在分类上的高亮 */
+        .category-btn.drag-over {
+            border-color: #4CAF50;
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+            background: rgba(76, 175, 80, 0.2);
+        }
+
+        /* ==================== 图片网格叠加器（从 god_util 合并，样式作用域隔离） ==================== */
+        #gridOverlay {
+            --bg: #1e1e1e;
+            --panel: #2c2c2c;
+            --line: #444;
+            --text: #ffffff;
+            --muted: #aaaaaa;
+            --accent: #4CAF50;
+        }
+
+        #gridOverlay {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ---------- 顶栏 ---------- */
+        #gridOverlay .topbar {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--line);
+            background: #2c2c2c;
+        }
+
+        #gridOverlay .topbar h1 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: .04em;
+        }
+
+        #gridOverlay #info {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ---------- 布局 ---------- */
+        #gridOverlay main {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+        }
+
+        /* ---------- 画布区 ---------- */
+        #gridOverlay #stage {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            background: #111;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #gridOverlay #stage.dragover::after {
+            content: "松开鼠标载入图片";
+            position: absolute;
+            inset: 12px;
+            border: 2px dashed var(--accent);
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            background: rgba(76, 175, 80, .12);
+            color: var(--accent);
+            font-size: 14px;
+            letter-spacing: .06em;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        #gridOverlay #canvas {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            border-radius: 2px;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), 0 18px 55px rgba(0, 0, 0, .65);
+            cursor: grab;
+            touch-action: none;
+            will-change: transform;
+        }
+
+        #gridOverlay.has-image #canvas {
+            display: block;
+        }
+
+        #gridOverlay #stage.panning,
+        #gridOverlay #stage.panning #canvas {
+            cursor: grabbing;
+        }
+
+        /* ---------- 拖拽上传区 ---------- */
+        #gridOverlay #dropzone {
+            position: absolute;
+            inset: 0;
+            padding: 24px;
+            display: flex;
+            cursor: pointer;
+        }
+
+        #gridOverlay #dropzone.hidden {
+            display: none;
+        }
+
+        #gridOverlay .dz-inner {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            border: 2px dashed #555;
+            border-radius: 14px;
+            color: var(--muted);
+            background: rgba(255, 255, 255, .012);
+            transition: border-color .18s, background .18s, color .18s;
+        }
+
+        #gridOverlay #dropzone:hover .dz-inner {
+            border-color: #666;
+            background: rgba(255, 255, 255, .025);
+        }
+
+        #gridOverlay #stage.dragover .dz-inner {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(76, 175, 80, .12);
+        }
+
+        #gridOverlay .dz-title {
+            font-size: 15px;
+            letter-spacing: .05em;
+        }
+
+        #gridOverlay .hint {
+            font-size: 12px;
+            line-height: 1.65;
+            color: #888;
+            margin: 8px 0 0;
+        }
+
+        #gridOverlay .hint.warn {
+            color: #ff9800;
+        }
+
+        /* ---------- 侧边面板 ---------- */
+        #gridOverlay .panel {
+            flex: 0 0 300px;
+            padding: 16px;
+            overflow-y: auto;
+            border-left: 1px solid var(--line);
+            background: var(--panel);
+        }
+
+        #gridOverlay .panel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #gridOverlay .panel::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+
+        #gridOverlay .group {
+            margin-bottom: 20px;
+        }
+
+        #gridOverlay .group:last-child {
+            margin-bottom: 4px;
+        }
+
+        #gridOverlay .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 9px;
+        }
+
+        #gridOverlay .lbl {
+            font-size: 12px;
+            color: var(--muted);
+            letter-spacing: .05em;
+        }
+
+        #gridOverlay .val {
+            font-size: 12px;
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ---------- 控件 ---------- */
+        #gridOverlay input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 3px;
+            background: #444;
+            outline: none;
+            cursor: pointer;
+        }
+
+        #gridOverlay input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 2px solid #1e1e1e;
+            box-shadow: 0 0 0 1px var(--accent);
+            transition: transform .12s;
+        }
+
+        #gridOverlay input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        #gridOverlay input[type="range"]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 2px solid #1e1e1e;
+            box-shadow: 0 0 0 1px var(--accent);
+            cursor: pointer;
+        }
+
+        #gridOverlay input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 34px;
+            padding: 2px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        #gridOverlay input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        #gridOverlay input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 6px;
+        }
+
+        #gridOverlay input[type="color"]::-moz-color-swatch {
+            border: none;
+            border-radius: 6px;
+        }
+
+        /* 偏移控件 */
+        #gridOverlay .offset-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        #gridOverlay .offset-row .axis {
+            width: 14px;
+            font-size: 12px;
+            color: var(--muted);
+            flex: 0 0 auto;
+            text-align: center;
+        }
+
+        #gridOverlay .offset-row input[type="number"] {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 6px;
+            font-family: inherit;
+            font-size: 13px;
+            color: var(--text);
+            background: #111;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            outline: none;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+            transition: border-color .15s;
+        }
+
+        #gridOverlay .offset-row input[type="number"]:focus {
+            border-color: #666;
+        }
+
+        #gridOverlay .offset-row input[type="number"]::-webkit-outer-spin-button,
+        #gridOverlay .offset-row input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        #gridOverlay .offset-row input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+        #gridOverlay .mini {
+            flex: 0 0 auto;
+            width: 32px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            font-family: inherit;
+            font-size: 12px;
+            line-height: 1;
+            color: var(--text);
+            background: #444;
+            border: 1px solid #555;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+
+        #gridOverlay .mini:hover {
+            background: #555;
+            border-color: #666;
+        }
+
+        #gridOverlay .mini:active {
+            transform: translateY(1px);
+        }
+
+        #gridOverlay .mini.text {
+            width: auto;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+
+        #gridOverlay .btn {
+            width: 100%;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            color: var(--text);
+            background: #444;
+            border: 1px solid #555;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: background .15s, border-color .15s, opacity .15s;
+        }
+
+        #gridOverlay .btn:hover:not(:disabled) {
+            background: #555;
+            border-color: #666;
+        }
+
+        #gridOverlay .btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        #gridOverlay .btn:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        #gridOverlay .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        #gridOverlay .btn.primary:hover:not(:disabled) {
+            background: #45a049;
+            border-color: #45a049;
+        }
+
+        #gridOverlay .btn.auto {
+            width: auto;
+            padding: 8px 20px;
+        }
+
+        /* ---------- 导出操作按钮 ---------- */
+        #gridOverlay .out-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        #gridOverlay .out-actions[hidden] {
+            display: none;
+        }
+
+        #gridOverlay .out-actions .btn {
+            flex: 1;
+        }
+
+        #gridOverlay .check {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #ccc;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        #gridOverlay .check input {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        @media (max-width: 760px) {
+            #gridOverlay main {
+                flex-direction: column;
+            }
+
+            #gridOverlay .panel {
+                flex: 0 0 auto;
+                max-height: 46vh;
+                border-left: 0;
+                border-top: 1px solid var(--line);
+            }
+        }
+
+        /* === 图片网格叠加器：全屏叠加层 === */
+        #gridOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: none;
+        }
+
+        #gridOverlay.is-open {
+            display: flex;
+        }
+
+        #gridOverlay #gridOverlayHideBtn {
+            flex: 0 0 auto;
+            width: auto;
+            padding: 7px 14px;
+            font-size: 12px;
+            color: var(--accent);
+            background: #444;
+            border-color: rgba(76, 175, 80, 0.5);
+        }
+
+        #gridOverlay #gridOverlayHideBtn:hover {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: var(--accent);
+        }
+
+        /* 优化进行中的 loading 图标，配在"仍超限"前 */
+        .opt-spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(244, 67, 54, .3);
+            border-top-color: #f44336;
+            border-radius: 50%;
+            animation: opt-spin .8s linear infinite;
+            vertical-align: -2px;
+            margin-right: 5px;
+        }
+
+        @keyframes opt-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 顶部区域 -->
+    <div class="header">
+        <div class="header-left">
+            <div class="toolbar">
+                <div class="toolbar-group">
+                    <span style="color:#aaa;">画布:</span>
+                    宽 <input type="number" id="inputCols" min="1" max="128">
+                    高 <input type="number" id="inputRows" min="1" max="96">
+                    格 <input type="number" id="inputCellSize" min="4" max="50"> px
+                    <button class="btn primary" onclick="applySize()">应用</button>
+                </div>
+                <div style="flex-grow: 1; text-align: right; display: flex; gap: 8px; justify-content: flex-end;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">📁 导入</button>
+                    <input type="file" id="fileInput" accept=".json,.txt,.info" onchange="importArray(event)">
+                    <button class="btn" id="gridOverlayBtn" onclick="openGridOverlay()">🖼️ 图片网格叠加器</button>
+                    <button class="btn" onclick="saveAsAsset()" style="background-color: #9c27b0;">💾 存为素材</button>
+                    <button class="btn primary" style="background-color: #2196F3;" id="generateBtn"
+                        onclick="generateJSON()">⚡ 生成配置</button>
+                    <button class="btn primary" id="downloadBtn" onclick="openDownloadModal()" disabled
+                        style="opacity: 0.45; cursor: not-allowed;">💾 下载文件</button>
+                </div>
+            </div>
+
+            <div style="padding-left: 20px;" class="palette" id="palette"></div>
+
+            <div class="toolbar toolbar-sub">
+                <div class="toolbar-group">
+                    <div style="display:flex; gap:2px;">
+                        <button class="btn btn-small" onclick="addRowOrCol('top')">+上</button>
+                        <button class="btn btn-small" onclick="addRowOrCol('bottom')">+下</button>
+                        <button class="btn btn-small" onclick="addRowOrCol('left')">+左</button>
+                        <button class="btn btn-small" onclick="addRowOrCol('right')">+右</button>
+                    </div>
+                    <div style="display:flex; gap:2px;">
+                        <button class="btn btn-small btn-minus" onclick="removeRowOrCol('top')">-上</button>
+                        <button class="btn btn-small btn-minus" onclick="removeRowOrCol('bottom')">-下</button>
+                        <button class="btn btn-small btn-minus" onclick="removeRowOrCol('left')">-左</button>
+                        <button class="btn btn-small btn-minus" onclick="removeRowOrCol('right')">-右</button>
+                    </div>
+                </div>
+
+                <div class="toolbar-group no-border">
+                    <select id="modeSelect" onchange="onModeChange()"
+                        style="min-width: 130px;margin-left: 6px; padding: 4px 8px; font-size: 12px; border-color: #555;">
+                        <option value="brush">🖌️ 画笔模式</option>
+                        <option value="fill">🪣 填充模式</option>
+                        <option value="recolor">🎨 换色模式</option>
+                    </select>
+                </div>
+                <div class="toolbar-group no-border">
+                    <select id="transformSelect" onchange="handleTransform(this.value)"
+                        style="margin-left: 6px; padding: 4px 8px; font-size: 12px; border-color: #555;">
+                        <option value="" selected>🔄 变形</option>
+                        <option value="flip-h">水平翻转</option>
+                        <option value="flip-v">上下翻转</option>
+                        <option value="rotate-cw">顺时针旋转90°</option>
+                        <option value="rotate-ccw">逆时针旋转90°</option>
+                    </select>
+                </div>
+
+                <div class="toolbar-group no-border">
+                    <button class="btn" id="undoBtn" onclick="undo()" title="撤销 (Ctrl+Z / Ctrl+Shift+Z 重做)">↩
+                        撤销</button>
+                    <button class="btn" id="redoBtn" onclick="redo()" title="重做 (Ctrl+Y)">↪ 重做</button>
+                    <button class="btn" onclick="clearGrid()">🗑️ 清空</button>
+                    <button class="btn" id="compressGridBtn" onclick="compressGrid()">📥 压缩</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <div class="toolbar" style="padding: 8px 12px; margin-bottom: 0; justify-content: space-between;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="color:#ff9800; font-weight:bold;">压缩:</span>
+                    <input type="number" id="inputCompress" min="1" max="10" value="1" style="width:40px;">
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="color:#ff9800; font-weight:bold;">边长:</span>
+                    <input type="number" id="inputGameCellSize" min="1" step="1" style="width:45px;" placeholder="自动">
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="color:#ff9800; font-weight:bold;">对齐:</span>
+                    <select id="alignSelect">
+                        <option value="center" selected>居中</option>
+                        <option value="top-left">靠左上</option>
+                        <option value="top-center">上方居中</option>
+                        <option value="top-right">靠右上</option>
+                        <option value="middle-left">靠左居中</option>
+                        <option value="middle-right">靠右居中</option>
+                        <option value="bottom-left">靠左下</option>
+                        <option value="bottom-center">下方居中</option>
+                        <option value="bottom-right">靠右下</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="stats-box">
+                <div class="stats" id="stats">等待生成...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 中间主体：左侧素材库 + 右侧画布 -->
+    <div class="main-body">
+        <!-- 左侧素材库 -->
+        <div class="sidebar">
+            <div class="sidebar-title">
+                <span>📦 素材库</span>
+                <button class="btn btn-small" onclick="document.getElementById('assetFileInput').click()" title="导入素材"
+                    style="padding: 2px 8px;">➕</button>
+            </div>
+
+            <!-- 分类筛选栏 -->
+            <div class="category-bar" id="categoryBar">
+                <!-- 动态生成按钮 -->
+            </div>
+
+            <div class="asset-list" id="assetList">
+                <!-- 动态渲染卡片 -->
+            </div>
+            <input type="file" id="assetFileInput" accept=".json,.txt,.info" onchange="importAssetFile(event)">
+        </div>
+
+        <!-- 画布区 -->
+        <div class="canvas-area">
+            <div class="canvas-wrapper" id="canvasWrapper">
+                <div id="grid"></div>
+                <div id="dragPreview"></div>
+            </div>
+            <div id="viewControls">
+                <button class="vc-btn" id="zoomOutBtn" onclick="stepZoom(-1)" title="缩小">−</button>
+                <button class="vc-pct" id="zoomPctBtn" onclick="resetZoom()" title="点击重置为默认格边长">100%</button>
+                <button class="vc-btn" id="zoomInBtn" onclick="stepZoom(1)" title="放大">+</button>
+                <button class="vc-btn" id="fitBtn" onclick="fitGridToView()" title="适配窗口">⤢</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 悬浮提示 -->
+    <div id="cellTooltip"></div>
+
+    <!-- 右键菜单 -->
+    <div id="contextMenu">
+        <div class="ctx-grid" style="margin-bottom: 6px;">
+            <button class="ctx-btn" style="grid-area: 1 / 2;" onclick="ctxInsert('top')">+上</button>
+            <button class="ctx-btn" style="grid-area: 2 / 1;" onclick="ctxInsert('left')">+左</button>
+            <div class="ctx-coords" id="ctxCoords" style="grid-area: 2 / 2;">0,0</div>
+            <button class="ctx-btn" style="grid-area: 2 / 3;" onclick="ctxInsert('right')">+右</button>
+            <button class="ctx-btn" style="grid-area: 3 / 2;" onclick="ctxInsert('bottom')">+下</button>
+        </div>
+        <div style="display: flex; gap: 4px;">
+            <button class="ctx-btn"
+                style="flex: 1; padding: 6px 0; background: #4a2c2c; border-color: #663333; color: #fff;"
+                onclick="ctxDelete('row')">✕ 删此行</button>
+            <button class="ctx-btn"
+                style="flex: 1; padding: 6px 0; background: #4a2c2c; border-color: #663333; color: #fff;"
+                onclick="ctxDelete('col')">✕ 删此列</button>
+        </div>
+    </div>
+
+    <!-- 下载弹窗 -->
+    <div id="downloadModal" class="modal-overlay">
+        <div class="modal-box">
+            <h3>💾 下载 .info 文件</h3>
+            <div class="hint">文件名（可修改，会自动补 .info 后缀）：</div>
+            <input type="text" id="fileNameInput" placeholder="board.info" />
+            <div class="modal-actions">
+                <button class="btn" onclick="closeDownloadModal()">取消</button>
+                <button class="btn primary" onclick="confirmDownload()">确定下载</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 输入弹窗（替代原生 prompt，与下载弹窗同款样式） -->
+    <div id="inputModal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 id="inputModalTitle">💬 请输入</h3>
+            <div class="hint" id="inputModalHint"></div>
+            <input type="text" id="inputModalInput" />
+            <div class="modal-actions">
+                <button class="btn" onclick="closePromptModal()">取消</button>
+                <button class="btn primary" onclick="confirmPromptModal()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 拖拽临时工具栏 -->
+    <div id="dragToolbar">
+        <div class="drag-tool-btn" data-action="flip-h">↔ 水平翻转</div>
+        <div class="drag-tool-btn" data-action="flip-v">↕ 垂直翻转</div>
+        <div class="drag-tool-btn" data-action="rotate-cw">↻ 顺时针</div>
+        <div class="drag-tool-btn" data-action="rotate-ccw">↺ 逆时针</div>
+        <div class="drag-tool-btn" data-action="join-grid">⏬ 导入画布</div>
+    </div>
+
+    <script>
+
+        //#region 核心常量
+
+        const CANVAS_WIDTH = 1280.0;
+        const CANVAS_HEIGHT = 960.0;
+        const FIXED_SHAPE_ID = 361360;
+
+        const DEFAULT_COLS = 40;
+        const DEFAULT_ROWS = 30;
+        const DEFAULT_CELL_SIZE = 16.0;
+        const DEFAULT_GAME_CELL_SIZE = 18.0;
+
+        const OPTIMIZE_THRESHOLD = 400;
+        const OPT_BUDGET_MS = 3000;
+        // 矩形分解算法开关：true=使用 V2（own 覆盖数评分，矩形数更少）；
+        // false=回退到原始 decomposeWithOverlap（面积评分）。旧算法代码完整保留。
+        const USE_V2_DECOMPOSE = true;
+
+        const COLOR_DATA = [
+            { id: 354530, value: '#F2A6B6', short: 'A' }, { id: 364325, value: '#C05A93', short: 'K' },
+            { id: 364326, value: '#F25B5B', short: 'B' }, { id: 364327, value: '#A62828', short: 'L' },
+            { id: 364328, value: '#4B1A1A', short: 'C' }, { id: 364329, value: '#B9D8CA', short: 'M' },
+            { id: 364330, value: '#9BBE1C', short: 'D' }, { id: 364331, value: '#5FC09A', short: 'N' },
+            { id: 364332, value: '#3DB35B', short: 'E' }, { id: 364333, value: '#1D6F4A', short: 'O' },
+            { id: 364334, value: '#4FC4C4', short: 'F' }, { id: 364335, value: '#13537A', short: 'P' },
+            { id: 364336, value: '#FCE8A6', short: 'G' }, { id: 364337, value: '#FAD64A', short: 'Q' },
+            { id: 364338, value: '#CAA15D', short: 'H' }, { id: 364339, value: '#F59C08', short: 'R' },
+            { id: 364340, value: '#C96E19', short: 'I' }, { id: 364341, value: '#F0F0F0', short: 'S' },
+            { id: 364342, value: '#798282', short: 'J' }, { id: 364343, value: '#242A2A', short: 'T' }
+        ];
+
+        const colorToPasterId = {};
+        COLOR_DATA.forEach(c => { colorToPasterId[c.value.toUpperCase()] = c.id; });
+        colorToPasterId['#FFFFFF'] = colorToPasterId['#F0F0F0'];
+        colorToPasterId['W'] = colorToPasterId['#F0F0F0'];
+
+        const pasterIdToColor = {};
+        COLOR_DATA.forEach(c => { pasterIdToColor[c.id] = c.value.toUpperCase(); });
+
+        // === 核心状态 ===
+        let currentGridCols = DEFAULT_COLS;
+        let currentGridRows = DEFAULT_ROWS;
+        let currentMatrix = [];
+        let currentColor = COLOR_DATA[0].value;
+        let isDrawing = false;
+        let currentMode = 'brush';
+        let currentCellSize = DEFAULT_CELL_SIZE;
+        let currentBase64 = '';
+        let isEditingDisabled = false;
+
+        // 右键菜单状态
+        let ctxRow = -1;
+        let ctxCol = -1;
+
+        // 素材库状态
+        let assetLibrary = [];
+        let draggingAsset = null;
+        let activeCategory = '全部'; // 当前选中的分类，默认全部
+        let assetCategories = ['全部', '未分类']; // 新增：独立维护分类列表
+
+        const gridEl = document.getElementById('grid');
+        const paletteEl = document.getElementById('palette');
+        const assetListEl = document.getElementById('assetList');
+
+        let renderToken = 0;
+        // 高亮单元格列表（供 clearHighlights 精确清除，避免全表扫描）
+        let highlightedCells = [];
+
+        // === 撤销/重做 ===
+        const MAX_UNDO = 20;
+        const undoStack = [];
+        const redoStack = [];
+
+
+        //#endregion
+
+        //#region 辅助功能
+        /**
+         * 将 #RRGGBB / #RGB 十六进制颜色解析为 [R, G, B] 数值数组。
+         */
+        function hexToRgb(hex) {
+            hex = hex.replace('#', '');
+            if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+            const num = parseInt(hex, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        /**
+         * 计算两个 RGB 颜色的欧氏距离平方，用于颜色近似比较。
+         */
+        function getColorDistance(rgb1, rgb2) {
+            return Math.pow(rgb1[0] - rgb2[0], 2) + Math.pow(rgb1[1] - rgb2[1], 2) + Math.pow(rgb1[2] - rgb2[2], 2);
+        }
+
+        /**
+         * 返回调色板中与目标色最接近的颜色；若目标已是合法色则直接按 ID 反查。
+         */
+        function findClosestColor(targetHex) {
+            targetHex = targetHex.toUpperCase();
+            if (colorToPasterId[targetHex]) {
+                return pasterIdToColor[colorToPasterId[targetHex]];
+            }
+            const targetRgb = hexToRgb(targetHex);
+            let minDistance = Infinity;
+            let closestColor = COLOR_DATA[17].value;
+            COLOR_DATA.forEach(c => {
+                const dist = getColorDistance(targetRgb, hexToRgb(c.value));
+                if (dist < minDistance) { minDistance = dist; closestColor = c.value; }
+            });
+            return closestColor;
+        }
+
+        let __toastTimer = null;
+        /**
+         * 在屏幕底部弹出一条提示消息，约 2 秒后自动淡出。
+         * @param {string} msg - 提示文本
+         * @param {string} type - 主题：success/error/warn/info
+         */
+        function showToast(msg, type = 'info') {
+            let t = document.getElementById('globalToast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'globalToast';
+                document.body.appendChild(t);
+            }
+            const themes = {
+                success: 'background:linear-gradient(135deg, #22c55e, #15803d); border:1px solid #4ade80;',
+                error: 'background:linear-gradient(135deg, #ef4444, #991b1b); border:1px solid #f87171;',
+                warn: 'background:linear-gradient(135deg, #f59e0b, #b45309); border:1px solid #fbbf24;',
+                info: 'background:linear-gradient(135deg, #3b82f6, #1e40af); border:1px solid #60a5fa;'
+            };
+            t.style.cssText =
+                'position:fixed; bottom:40px; left:50%; transform:translateX(-50%) translateY(10px);' +
+                'padding:12px 24px; border-radius:8px;' +
+                'font-size:14px; font-weight:bold; letter-spacing:0.5px; color:#fff;' +
+                'z-index:10000; pointer-events:none;' +
+                'box-shadow:0 6px 20px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25);' +
+                'transition:opacity 0.25s ease, transform 0.25s ease;' +
+                'opacity:0;' +
+                (themes[type] || themes.info);
+            t.textContent = msg;
+
+            void t.offsetWidth;
+            t.style.opacity = '1';
+            t.style.transform = 'translateX(-50%) translateY(0)';
+
+            if (__toastTimer) clearTimeout(__toastTimer);
+            __toastTimer = setTimeout(() => {
+                t.style.opacity = '0';
+                t.style.transform = 'translateX(-50%) translateY(10px)';
+            }, 2000);
+        }
+
+        /**
+         * 启用或禁用画板与工具栏的编辑状态；禁用时清空高亮并置灰相关控件。
+         */
+        function setGridEditable(enabled) {
+            isEditingDisabled = !enabled;
+
+            document.querySelectorAll('.toolbar input, .toolbar select, .toolbar-sub input, .toolbar-sub select').forEach(el => {
+                if (['inputCompress'].includes(el.id)) return;
+                el.disabled = !enabled;
+            });
+
+            document.querySelectorAll('.btn').forEach(btn => {
+                if (['downloadBtn', 'compressGridBtn'].includes(btn.id)) return;
+                btn.disabled = !enabled;
+                btn.style.opacity = enabled ? '1' : '0.45';
+                btn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+            });
+
+            paletteEl.style.pointerEvents = enabled ? 'auto' : 'none';
+            paletteEl.style.opacity = enabled ? '1' : '0.45';
+
+            gridEl.style.pointerEvents = enabled ? 'auto' : 'none';
+            gridEl.style.opacity = enabled ? '1' : '0.6';
+            gridEl.style.filter = enabled ? 'none' : 'grayscale(0.6)';
+
+            if (!enabled) {
+                clearHighlights();
+                document.getElementById('cellTooltip').style.display = 'none';
+                setDownloadBtnState(false);
+            }
+        }
+
+        /**
+         * 设置下载按钮的启用状态与样式。
+         */
+        function setDownloadBtnState(enabled) {
+            const btn = document.getElementById('downloadBtn');
+            if (!btn) return;
+            btn.disabled = !enabled;
+            btn.style.opacity = enabled ? '1' : '0.45';
+            btn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+        }
+
+        //拖拽素材变形
+        /**
+         * 对正在拖拽的素材矩阵做翻转/旋转（或直接导入画布），并刷新预览。
+         * @param {string} type - flip-h/flip-v/rotate-cw/rotate-ccw/join-grid
+         */
+        function transformAssetMatrix(type) {
+            if (!draggingAsset) return;
+            const matrix = draggingAsset.matrix;
+            const rows = matrix.length;
+            const cols = matrix[0].length;
+            let newMat = matrix;
+            const prev = document.getElementById('dragPreview');
+            if (type === 'flip-h') {
+                newMat = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => matrix[r][cols - 1 - c]));
+            } else if (type === 'flip-v') {
+                newMat = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => matrix[rows - 1 - r][c]));
+            } else if (type === 'rotate-cw') {
+                newMat = Array.from({ length: cols }, (_, r) => Array.from({ length: rows }, (_, c) => matrix[rows - 1 - c][r]));
+            } else if (type === 'rotate-ccw') {
+                newMat = Array.from({ length: cols }, (_, r) => Array.from({ length: rows }, (_, c) => matrix[c][cols - 1 - r]));
+            } else if (type === 'join-grid') {
+                //直接导入画布覆盖
+                applyGridToBoard(draggingAsset.matrix);
+            }
+
+            draggingAsset.matrix = newMat;
+            draggingAsset.preview = generatePreviewDataURL(newMat);
+
+            // === 新增：如果预览框正在显示，立刻更新它的尺寸和图片 ===
+            if (prev.style.display === 'block') {
+                const aW = newMat[0].length;
+                const aH = newMat.length;
+                prev.style.width = (aW * currentCellSize) + 'px';
+                prev.style.height = (aH * currentCellSize) + 'px';
+                prev.style.backgroundImage = `url(${draggingAsset.preview})`;
+            }
+        }
+
+        // === 撤销 / 重做 ===
+        /**
+         * 把当前矩阵快照压入撤销栈（上限 20 步），同时清空重做栈。
+         */
+        function pushUndo() {
+            undoStack.push(currentMatrix.map(row => row.slice()));
+            if (undoStack.length > MAX_UNDO) undoStack.shift();
+            redoStack.length = 0;
+            updateUndoButtons();
+        }
+
+        /**
+         * 用 currentMatrix 重绘所有格子的背景色，不重建 DOM。
+         */
+        function refreshCanvasFromMatrix() {
+            const cols = currentGridCols, rows = currentGridRows;
+            for (let r = 0; r < rows; r++) {
+                const base = r * cols;
+                for (let c = 0; c < cols; c++) {
+                    const dom = gridEl.children[base + c];
+                    if (dom) dom.style.backgroundColor = currentMatrix[r][c] || '';
+                }
+            }
+        }
+
+        /**
+         * 撤销一步操作：把当前状态压入重做栈，恢复上一个矩阵快照。
+         */
+        function undo() {
+            if (isEditingDisabled) return;
+            if (undoStack.length === 0) { showToast('⚠ 没有可撤销的操作', 'warn'); return; }
+            redoStack.push(currentMatrix.map(row => row.slice()));
+            const snap = undoStack.pop();
+            const snapRows = snap.length, snapCols = snap[0].length;
+
+            if (snapRows !== currentGridRows || snapCols !== currentGridCols) {
+                document.getElementById('inputCols').value = snapCols;
+                document.getElementById('inputRows').value = snapRows;
+                initGrid(snapCols, snapRows, snap);
+            } else {
+                currentMatrix = snap;
+                refreshCanvasFromMatrix();
+            }
+            updateUndoButtons();
+            setDownloadBtnState(false);
+            showToast(`↩ 已撤销（剩余 ${undoStack.length} 步）`, 'info');
+        }
+
+        /**
+         * 重做一步操作：把当前状态压入撤销栈，恢复下一个矩阵快照。
+         */
+        function redo() {
+            if (isEditingDisabled) return;
+            if (redoStack.length === 0) { showToast('⚠ 没有可重做的操作', 'warn'); return; }
+            undoStack.push(currentMatrix.map(row => row.slice()));
+            if (undoStack.length > MAX_UNDO) undoStack.shift();
+            const snap = redoStack.pop();
+            const snapRows = snap.length, snapCols = snap[0].length;
+
+            if (snapRows !== currentGridRows || snapCols !== currentGridCols) {
+                document.getElementById('inputCols').value = snapCols;
+                document.getElementById('inputRows').value = snapRows;
+                initGrid(snapCols, snapRows, snap);
+            } else {
+                currentMatrix = snap;
+                refreshCanvasFromMatrix();
+            }
+            updateUndoButtons();
+            setDownloadBtnState(false);
+            showToast(`↪ 已重做（可撤销 ${undoStack.length} 步）`, 'info');
+        }
+
+        /**
+         * 对整个画板执行翻转/旋转变换，并同步行列数、输入框与撤销栈。
+         * @param {string} type - 变换类型
+         */
+        function handleTransform(type) {
+            if (!type || isEditingDisabled) return;
+            pushUndo();
+            const oldRows = currentGridRows, oldCols = currentGridCols;
+            let newMatrix, newRows = oldRows, newCols = oldCols;
+
+            if (type === 'flip-h') {
+                newMatrix = Array.from({ length: oldRows }, (_, r) => Array.from({ length: oldCols }, (_, c) => currentMatrix[r][oldCols - 1 - c]));
+            } else if (type === 'flip-v') {
+                newMatrix = Array.from({ length: oldRows }, (_, r) => Array.from({ length: oldCols }, (_, c) => currentMatrix[oldRows - 1 - r][c]));
+            } else if (type === 'rotate-cw') {
+                newRows = oldCols; newCols = oldRows;
+                newMatrix = Array.from({ length: newRows }, (_, r) => Array.from({ length: newCols }, (_, c) => currentMatrix[oldRows - 1 - c][r]));
+            } else if (type === 'rotate-ccw') {
+                newRows = oldCols; newCols = oldRows;
+                newMatrix = Array.from({ length: newRows }, (_, r) => Array.from({ length: newCols }, (_, c) => currentMatrix[c][oldCols - 1 - r]));
+            }
+
+            document.getElementById('inputCols').value = newCols;
+            document.getElementById('inputRows').value = newRows;
+            initGrid(newCols, newRows, newMatrix);
+            setDownloadBtnState(false);
+            updateUndoButtons();
+            document.getElementById('transformSelect').value = '';
+            showToast('🔄 矩阵已变形', 'info');
+        }
+
+        /**
+         * 根据撤销/重做栈是否为空更新两个按钮的可用状态。
+         */
+        function updateUndoButtons() {
+            const u = document.getElementById('undoBtn');
+            const r = document.getElementById('redoBtn');
+            if (u) { u.disabled = undoStack.length === 0; u.style.opacity = undoStack.length === 0 ? '0.45' : '1'; }
+            if (r) { r.disabled = redoStack.length === 0; r.style.opacity = redoStack.length === 0 ? '0.45' : '1'; }
+        }
+
+        /**
+         * 用欧几里得算法计算两个整数的最大公约数。
+         */
+        function gcd(a, b) {
+            a = Math.abs(a); b = Math.abs(b);
+            while (b) { [a, b] = [b, a % b]; }
+            return a;
+        }
+
+        /**
+         * 依据 PasterData 的坐标与尺寸推断统一的单元格边长，推断失败返回 null。
+         */
+        function guessCellSizeFromPasterData(pData) {
+            if (!Array.isArray(pData) || pData.length === 0) return null;
+            const sizes = [];
+            for (const p of pData) {
+                if (typeof p.SizeX === 'number' && p.SizeX > 0) sizes.push(p.SizeX);
+                if (typeof p.SizeY === 'number' && p.SizeY > 0) sizes.push(p.SizeY);
+            }
+            if (sizes.length === 0) return null;
+
+            const SCALE = 100;
+            let g = Math.round(sizes[0] * SCALE);
+            for (let i = 1; i < sizes.length; i++) {
+                const v = Math.round(sizes[i] * SCALE);
+                g = gcd(g, v);
+                if (g === 1) break;
+            }
+            if (g <= 0) return null;
+
+            let cellSize = g / SCALE;
+            if (cellSize < 4 || cellSize > 200) return null;
+
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const p of pData) {
+                minX = Math.min(minX, p.PositionX); minY = Math.min(minY, p.PositionY);
+                maxX = Math.max(maxX, p.PositionX + p.SizeX); maxY = Math.max(maxY, p.PositionY + p.SizeY);
+            }
+            const totalW = maxX - minX, totalH = maxY - minY;
+            const cols = Math.round(totalW / cellSize);
+            const rows = Math.round(totalH / cellSize);
+            if (cols < 1 || rows < 1 || cols > 500 || rows > 500) return null;
+            if (Math.abs(cols * cellSize - totalW) > 0.5) return null;
+            if (Math.abs(rows * cellSize - totalH) > 0.5) return null;
+
+            return Number(cellSize.toFixed(2));
+        }
+
+        //#endregion
+
+        //#region 画板渲染
+        /**
+         * 渲染调色板按钮（含橡皮擦）及其悬浮色值提示。
+         */
+        function renderPalette() {
+            paletteEl.innerHTML = '';
+            const tooltipEl = document.getElementById('cellTooltip');
+            const PAD = 16;
+            COLOR_DATA.forEach(c => {
+                const btn = document.createElement('div');
+                btn.classList.add('color-btn');
+                btn.style.backgroundColor = c.value;
+                // btn.title = c.value;
+                if (currentColor === c.value) btn.classList.add('active');
+                btn.onclick = () => {
+                    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentColor = c.value;
+                };
+                btn.addEventListener('mousemove', (e) => {
+                    tooltipEl.innerHTML = `<span>${c.value}</span>`;
+                    tooltipEl.style.display = 'flex';
+                    const rect = tooltipEl.getBoundingClientRect();
+                    let x = e.clientX + PAD;
+                    let y = e.clientY + PAD;
+                    if (x + rect.width > window.innerWidth) x = e.clientX - rect.width - PAD;
+                    if (y + rect.height > window.innerHeight) y = e.clientY - rect.height - PAD;
+                    tooltipEl.style.left = x + 'px';
+                    tooltipEl.style.top = y + 'px';
+                });
+                btn.addEventListener('mouseleave', () => {
+                    tooltipEl.style.display = 'none';
+                });
+                paletteEl.appendChild(btn);
+            });
+
+            const eraserBtn = document.createElement('div');
+            eraserBtn.classList.add('color-btn', 'eraser');
+            eraserBtn.innerText = '0';
+            if (currentColor === 'transparent') eraserBtn.classList.add('active');
+            eraserBtn.onclick = () => {
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                eraserBtn.classList.add('active');
+                currentColor = 'transparent';
+            };
+            paletteEl.appendChild(eraserBtn);
+        }
+
+        /**
+         * 初始化或重建网格 DOM；超过 5000 格时按帧分批渲染以避免卡顿。
+         * @param {number} cols - 列数
+         * @param {number} rows - 行数
+         * @param {Array[]=} data - 可选的初始颜色矩阵
+         */
+        function initGrid(cols, rows, data = null) {
+            currentGridCols = cols;
+            currentGridRows = rows;
+            let cellSize = parseInt(document.getElementById('inputCellSize').value) || DEFAULT_CELL_SIZE;
+            currentCellSize = cellSize;
+            if (cellSize < 4) cellSize = 4;
+
+            if (data) {
+                currentMatrix = data.map(row => row.map(char => {
+                    if (!char || char === '0' || char === 'TRANSPARENT' || char === 'NULL') return null;
+                    let c = char.toUpperCase();
+                    if (c === 'W') return '#F0F0F0';
+                    return c;
+                }));
+            } else {
+                currentMatrix = Array.from({ length: rows }, () => Array(cols).fill(null));
+            }
+
+            gridEl.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+            gridEl.style.gridTemplateRows = `repeat(${rows}, ${cellSize}px)`;
+            gridEl.style.setProperty('--cell-size', cellSize + 'px');
+            gridEl.innerHTML = '';
+
+            const token = ++renderToken;
+            let currentRow = 0;
+            const totalCells = cols * rows;
+
+            if (totalCells <= 5000) {
+                const fragment = document.createDocumentFragment();
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) fragment.appendChild(createCell(r, c));
+                }
+                gridEl.appendChild(fragment);
+            } else {
+                /**
+                 * initGrid 内部的分帧渲染回调：每次渲染若干行后让出主线程。
+                 */
+                function renderChunk() {
+                    if (token !== renderToken) return;
+                    const fragment = document.createDocumentFragment();
+                    let rowsProcessed = 0;
+                    const rowsPerFrame = Math.max(1, Math.ceil(5000 / cols));
+                    while (currentRow < rows && rowsProcessed < rowsPerFrame) {
+                        for (let c = 0; c < cols; c++) fragment.appendChild(createCell(currentRow, c));
+                        currentRow++;
+                        rowsProcessed++;
+                    }
+                    gridEl.appendChild(fragment);
+                    if (currentRow < rows) requestAnimationFrame(renderChunk);
+                }
+                requestAnimationFrame(renderChunk);
+            }
+
+            // if (totalCells > CANVAS_WIDTH * CANVAS_HEIGHT / 100) {
+            //     if (!isEditingDisabled) setGridEditable(false);
+            //     gridEl.style.display = 'none';
+            //     showToast(`图片过大，无法显示。请先压缩！`, 'warn');
+            // } else {
+            //     if (isEditingDisabled) setGridEditable(true);
+            //     gridEl.style.display = '';
+            // }
+            // 统一在此刷新缩放百分比，覆盖工具栏应用/滚轮缩放/适配等所有改尺寸路径
+            if (typeof updateZoomPct === 'function') updateZoomPct();
+        }
+
+        /**
+         * 创建一个格子 DOM，并按矩阵数据设置其初始背景色。
+         * @param {number} r - 行索引
+         * @param {number} c - 列索引
+         */
+        function createCell(r, c) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            const color = currentMatrix[r][c];
+            if (color) cell.style.backgroundColor = color;
+            return cell;
+        }
+
+        /**
+         * 读取绘制模式下拉框，更新当前模式与 body 的样式类。
+         */
+        function onModeChange() {
+            currentMode = document.getElementById('modeSelect').value;
+            isDrawing = false;
+            document.body.className = 'mode-' + currentMode;
+        }
+        //#endregion
+
+        //#region 高亮与右键逻辑
+        // 仅记录本次高亮过的单元格，清除时不再用 querySelectorAll 全表扫描整个网格
+        /**
+         * 清除所有行列高亮（只遍历已高亮节点，避免全表扫描）并关闭右键菜单。
+         */
+        function clearHighlights() {
+            for (const el of highlightedCells) {
+                el.classList.remove('highlight-row', 'highlight-col');
+            }
+            highlightedCells.length = 0;
+            document.getElementById('contextMenu').style.display = 'none';
+        }
+
+        /**
+         * 高亮指定格子所在的整行与整列，并记录到 highlightedCells。
+         * @param {number} r - 行索引
+         * @param {number} c - 列索引
+         */
+        function highlightRowAndCol(r, c) {
+            clearHighlights();
+            const children = gridEl.children;
+            for (let i = 0; i < currentGridRows; i++) {
+                const cell = children[i * currentGridCols + c];
+                if (cell) { cell.classList.add('highlight-col'); highlightedCells.push(cell); }
+            }
+            for (let j = 0; j < currentGridCols; j++) {
+                const cell = children[r * currentGridCols + j];
+                if (cell) { cell.classList.add('highlight-row'); highlightedCells.push(cell); }
+            }
+        }
+
+        /**
+         * 处理画板右键事件：定位并弹出上下文菜单，同时高亮当前行列。
+         */
+        function handleContextMenu(e) {
+            e.preventDefault();
+            if (isEditingDisabled) return;
+            const target = e.target.closest('.cell');
+            if (!target) return;
+
+            ctxRow = parseInt(target.dataset.r);
+            ctxCol = parseInt(target.dataset.c);
+
+            highlightRowAndCol(ctxRow, ctxCol);
+
+            const menu = document.getElementById('contextMenu');
+            document.getElementById('ctxCoords').textContent = `${ctxRow},${ctxCol}`;
+
+            menu.style.display = 'block';
+            let x = e.clientX;
+            let y = e.clientY;
+            const rect = menu.getBoundingClientRect();
+            if (x + rect.width > window.innerWidth) x -= rect.width;
+            if (y + rect.height > window.innerHeight) y -= rect.height;
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+        }
+
+        /**
+         * 右键菜单操作：在选中格的上/下/左/右插入一行或一列。
+         * @param {string} direction - top/bottom/left/right
+         */
+        function ctxInsert(direction) {
+            if (ctxRow === -1 || ctxCol === -1) return;
+            pushUndo();
+            let newCols = currentGridCols;
+            let newRows = currentGridRows;
+
+            if (direction === 'top') { currentMatrix.splice(ctxRow, 0, new Array(currentGridCols).fill(null)); newRows++; }
+            else if (direction === 'bottom') { currentMatrix.splice(ctxRow + 1, 0, new Array(currentGridCols).fill(null)); newRows++; }
+            else if (direction === 'left') { currentMatrix.forEach(row => row.splice(ctxCol, 0, null)); newCols++; }
+            else if (direction === 'right') { currentMatrix.forEach(row => row.splice(ctxCol + 1, 0, null)); newCols++; }
+
+            document.getElementById('inputCols').value = newCols;
+            document.getElementById('inputRows').value = newRows;
+            initGrid(newCols, newRows, currentMatrix);
+            clearHighlights();
+            setDownloadBtnState(false);
+        }
+
+        /**
+         * 右键菜单操作：删除选中格所在的行或列（至少保留一行/列）。
+         * @param {string} type - row 或 col
+         */
+        function ctxDelete(type) {
+            if (ctxRow === -1 || ctxCol === -1) return;
+            if (type === 'row' && currentGridRows <= 1) return;
+            if (type === 'col' && currentGridCols <= 1) return;
+
+            pushUndo();
+            let newCols = currentGridCols;
+            let newRows = currentGridRows;
+
+            if (type === 'row') { currentMatrix.splice(ctxRow, 1); newRows--; }
+            else if (type === 'col') { currentMatrix.forEach(row => row.splice(ctxCol, 1)); newCols--; }
+
+            document.getElementById('inputCols').value = newCols;
+            document.getElementById('inputRows').value = newRows;
+            initGrid(newCols, newRows, currentMatrix);
+            clearHighlights();
+            setDownloadBtnState(false);
+            showToast(`🗑️ 已删除${type === 'row' ? '行' : '列'}`, 'info');
+        }
+        //#endregion
+
+        //#region 画布缩放与平移
+        const MIN_CELL_SIZE = 4;
+        const MAX_CELL_SIZE = 50;
+
+        let panGesture = 'middle';      // 当前平移触发方式
+        let panDragging = false;        // 是否正在拖动平移（供绘制逻辑避让）
+        let panDragState = null;        // 本次拖动的起点与初始滚动位置
+        let spaceHeld = false;          // 空格键是否按住
+
+        /**
+         * 刷新右下角缩放控件的百分比显示。
+         */
+        function updateZoomPct() {
+            const el = document.getElementById('zoomPctBtn');
+            if (!el) return;
+            const pct = Math.round(currentCellSize / DEFAULT_CELL_SIZE * 100);
+            el.textContent = pct + '%';
+            el.title = `当前格边长 ${currentCellSize}px，点击重置为 ${DEFAULT_CELL_SIZE}px`;
+        }
+
+        /**
+         * 方案B缩放核心：修改格边长并重建网格，可选以某个屏幕坐标为锚点保持该处格子不动。
+         * 用缩放前后的 getBoundingClientRect 实测锚点，自动兼容容器的 padding 与居中偏移。
+         * @param {number} newSize - 目标格边长（会被限制在 4~50）
+         * @param {number=} anchorX - 锚点屏幕 X（滚轮时的光标位置；按钮缩放时传视口中心）
+         * @param {number=} anchorY - 锚点屏幕 Y
+         */
+        function setCellSize(newSize, anchorX, anchorY) {
+            newSize = Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, Math.round(newSize)));
+            if (newSize === currentCellSize) return;
+
+            const wrapper = document.getElementById('canvasWrapper');
+            const oldSize = currentCellSize;
+            // 缩放前：把屏幕锚点换算成网格内的浮点格子坐标
+            let colF = 0, rowF = 0;
+            if (anchorX != null && anchorY != null) {
+                const r = gridEl.getBoundingClientRect();
+                colF = (anchorX - r.left) / oldSize;
+                rowF = (anchorY - r.top) / oldSize;
+            }
+
+            document.getElementById('inputCellSize').value = newSize;
+            initGrid(currentGridCols, currentGridRows, currentMatrix);
+            setDownloadBtnState(false);
+
+            // 缩放后：调整滚动，使同一格子回到锚点屏幕位置
+            if (anchorX != null && anchorY != null) {
+                const r2 = gridEl.getBoundingClientRect();
+                wrapper.scrollLeft += r2.left - (anchorX - colF * newSize);
+                wrapper.scrollTop += r2.top - (anchorY - rowF * newSize);
+            }
+            updateZoomPct();
+        }
+
+        /**
+         * 按方向步进缩放（供右下角 +/- 按钮调用），以视口中心为锚点。
+         * @param {number} dir - 1 放大 / -1 缩小
+         */
+        function stepZoom(dir) {
+            const step = Math.max(1, Math.round(currentCellSize * 0.1));
+            const wrapper = document.getElementById('canvasWrapper');
+            const r = wrapper.getBoundingClientRect();
+            setCellSize(currentCellSize + dir * step, r.left + r.width / 2, r.top + r.height / 2);
+        }
+
+        /**
+         * 重置缩放为默认格边长（点击百分比按钮）。
+         */
+        function resetZoom() {
+            setCellSize(DEFAULT_CELL_SIZE, null, null);
+            const wrapper = document.getElementById('canvasWrapper');
+            wrapper.scrollLeft = 0;
+            wrapper.scrollTop = 0;
+        }
+
+        /**
+         * 计算能完整放进当前视口的最大格边长并应用（适配窗口按钮）。
+         */
+        function fitGridToView() {
+            const wrapper = document.getElementById('canvasWrapper');
+            const availW = wrapper.clientWidth - 44;
+            const availH = wrapper.clientHeight - 44;
+            const fit = Math.floor(Math.min(availW / currentGridCols, availH / currentGridRows));
+            setCellSize(fit, null, null);
+            wrapper.scrollLeft = 0;
+            wrapper.scrollTop = 0;
+        }
+
+        /**
+         * 绑定画布的滚轮缩放与按住拖动平移事件。
+         */
+        function initViewEvents() {
+            const wrapper = document.getElementById('canvasWrapper');
+
+            // alt+滚轮缩放：以光标为锚点，阻止默认滚动
+            wrapper.addEventListener('wheel', (e) => {
+                if (typeof isGridOverlayOpen === 'function' && isGridOverlayOpen()) return;
+                if (e.ctrlKey || !e.altKey) return; // 让浏览器保留 Ctrl+滚轮的页面缩放
+                e.preventDefault();
+                const dir = e.deltaY < 0 ? 1 : -1;
+                const step = Math.max(1, Math.round(currentCellSize * 0.1));
+                setCellSize(currentCellSize + dir * step, e.clientX, e.clientY);
+            }, { passive: false });
+
+            // 按住拖动平移：改滚动位置而非 transform，保持方案B的零坐标改动
+            wrapper.addEventListener('pointerdown', (e) => {
+                if (typeof isGridOverlayOpen === 'function' && isGridOverlayOpen()) return;
+                if (e.button != 1) return;
+                e.preventDefault();
+                panDragging = true;
+                panDragState = {
+                    id: e.pointerId,
+                    sx: e.clientX,
+                    sy: e.clientY,
+                    sl: wrapper.scrollLeft,
+                    st: wrapper.scrollTop
+                };
+                wrapper.classList.add('panning');
+                try { wrapper.setPointerCapture(e.pointerId); } catch (_) { }
+            });
+
+            wrapper.addEventListener('pointermove', (e) => {
+                if (!panDragging || !panDragState || e.pointerId !== panDragState.id) return;
+                wrapper.scrollLeft = panDragState.sl - (e.clientX - panDragState.sx);
+                wrapper.scrollTop = panDragState.st - (e.clientY - panDragState.sy);
+            });
+
+            /** 结束平移拖动并清理状态。 */
+            const endPan = (e) => {
+                if (!panDragState) return;
+                if (e && e.pointerId != null && e.pointerId !== panDragState.id) return;
+                panDragging = false;
+                panDragState = null;
+                wrapper.classList.remove('panning');
+            };
+            wrapper.addEventListener('pointerup', endPan);
+            wrapper.addEventListener('pointercancel', endPan);
+            wrapper.addEventListener('lostpointercapture', endPan);
+            // 阻止中键的默认自动滚动行为
+            wrapper.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+        }
+        //#endregion
+
+        //#region 绘制逻辑
+        /**
+         * 绑定画板的所有鼠标交互：画笔/填充/换色、悬浮 tooltip、右键菜单与松开鼠标。
+         */
+        function initEvents() {
+            gridEl.addEventListener('mousedown', (e) => {
+                if (panDragging) return; // 平移拖动中不触发绘制
+                if (e.buttons !== 1) return;
+                if (isEditingDisabled) return;
+                const target = e.target.closest('.cell');
+                if (!target) return;
+                e.preventDefault();
+
+                const r = parseInt(target.dataset.r);
+                const c = parseInt(target.dataset.c);
+                pushUndo();
+                if (currentMode === 'fill') {
+                    floodFill(r, c);
+                    isDrawing = false;
+                } else if (currentMode === 'recolor') {
+                    recolorAll(r, c);
+                    isDrawing = false;
+                } else {
+                    paintCell(target);
+                    isDrawing = true;
+                }
+                setDownloadBtnState(false);
+            });
+
+            gridEl.addEventListener('mouseover', (e) => {
+                if (panDragging) return; // 平移拖动中不触发绘制
+                if (isEditingDisabled || currentMode !== 'brush') return;
+                if (!isDrawing || e.buttons !== 1) return;
+                const target = e.target.closest('.cell');
+                if (!target) return;
+                paintCell(target);
+            });
+
+            document.addEventListener('mouseup', () => isDrawing = false);
+
+            gridEl.addEventListener('contextmenu', handleContextMenu);
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#contextMenu')) clearHighlights();
+            });
+
+            const tooltipEl = document.getElementById('cellTooltip');
+            const PAD = 16;
+            // rAF 节流：高频 mousemove 合并为每帧一次，避免反复写入 innerHTML 后
+            // 立即 getBoundingClientRect 触发强制同步重排（大网格下一次重排极贵）
+            let tipFrame = 0, tipX = 0, tipY = 0, tipHTML = '';
+
+            gridEl.addEventListener('mousemove', (e) => {
+                if (panDragging || isEditingDisabled || isDrawing) { tooltipEl.style.display = 'none'; return; }
+
+                const target = e.target.closest('.cell');
+                if (!target) { tooltipEl.style.display = 'none'; return; }
+
+                tipX = e.clientX;
+                tipY = e.clientY;
+
+                const r = parseInt(target.dataset.r);
+                const c = parseInt(target.dataset.c);
+                const color = currentMatrix[r][c];
+
+                let swatchClass, swatchStyle, label;
+                if (!color) {
+                    swatchClass = 'swatch transparent'; swatchStyle = '';
+                    label = `透明 (空) · (${r + 1}, ${c + 1})`;
+                } else {
+                    swatchClass = 'swatch'; swatchStyle = `background:${color};`;
+                    const pasterId = colorToPasterId[color];
+                    label = `${color} · ID ${pasterId} · (${r + 1}, ${c + 1})`;
+                }
+
+                if (currentMode === 'recolor') label += ' [点击替换]';
+                tipHTML = `<span class="${swatchClass}" style="${swatchStyle}"></span><span>${label}</span>`;
+
+                if (tipFrame) return;
+                tipFrame = requestAnimationFrame(() => {
+                    tipFrame = 0;
+                    tooltipEl.innerHTML = tipHTML;
+                    tooltipEl.style.display = 'flex';
+                    const rect = tooltipEl.getBoundingClientRect();
+                    let x = tipX + PAD;
+                    let y = tipY + PAD;
+                    if (x + rect.width > window.innerWidth) x = tipX - rect.width - PAD;
+                    if (y + rect.height > window.innerHeight) y = tipY - rect.height - PAD;
+                    tooltipEl.style.left = x + 'px';
+                    tooltipEl.style.top = y + 'px';
+                });
+            });
+
+            gridEl.addEventListener('mouseleave', () => {
+                tooltipEl.style.display = 'none';
+            });
+        }
+
+        /**
+         * 用当前颜色涂一个格子；橡皮擦模式下清空该格。
+         * @param {HTMLElement} cell - 目标格子 DOM
+         */
+        function paintCell(cell) {
+            const r = parseInt(cell.dataset.r);
+            const c = parseInt(cell.dataset.c);
+            if (currentColor === 'transparent') {
+                currentMatrix[r][c] = null;
+                cell.style.backgroundColor = '';
+            } else {
+                currentMatrix[r][c] = currentColor.toUpperCase();
+                cell.style.backgroundColor = currentColor;
+            }
+        }
+
+        /**
+         * 从起点做四连通泛洪填充，把连通的同色区域替换为当前颜色。
+         * @param {number} startR - 起始行
+         * @param {number} startC - 起始列
+         */
+        function floodFill(startR, startC) {
+            const targetColor = currentMatrix[startR][startC];
+            const replaceColor = currentColor === 'transparent' ? null : currentColor.toUpperCase();
+            if (targetColor === replaceColor) return;
+
+            const rows = currentGridRows;
+            const cols = currentGridCols;
+            const stack = [[startR, startC]];
+
+            while (stack.length > 0) {
+                const [r, c] = stack.pop();
+                if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
+                if (currentMatrix[r][c] !== targetColor) continue;
+
+                currentMatrix[r][c] = replaceColor;
+                const cellDom = gridEl.children[r * cols + c];
+                if (cellDom) {
+                    if (replaceColor === null) cellDom.style.background = '';
+                    else cellDom.style.background = replaceColor;
+                }
+                stack.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+            }
+        }
+
+        /**
+         * 把整个画板中与起点同色的所有格子替换为当前颜色。
+         * @param {number} startR - 参考行
+         * @param {number} startC - 参考列
+         */
+        function recolorAll(startR, startC) {
+            const sourceColor = currentMatrix[startR][startC];
+            const targetColor = currentColor === 'transparent' ? null : currentColor.toUpperCase();
+
+            if (sourceColor === targetColor) {
+                showToast('⚠ 源色与目标色相同，未做修改', 'warn');
+                return;
+            }
+
+            const rows = currentGridRows;
+            const cols = currentGridCols;
+            let changedCount = 0;
+
+            for (let r = 0; r < rows; r++) {
+                const row = currentMatrix[r];
+                const base = r * cols;
+                for (let c = 0; c < cols; c++) {
+                    if (row[c] === sourceColor) {
+                        row[c] = targetColor;
+                        changedCount++;
+                        const cellDom = gridEl.children[base + c];
+                        if (cellDom) {
+                            if (targetColor === null) cellDom.style.backgroundColor = '';
+                            else cellDom.style.backgroundColor = targetColor;
+                        }
+                    }
+                }
+            }
+
+            const srcText = sourceColor === null ? '透明' : sourceColor;
+            const tgtText = targetColor === null ? '透明' : targetColor;
+            showToast(`🎨 已将 ${srcText} → ${tgtText}（共 ${changedCount} 格）`, 'info');
+        }
+
+        /**
+         * 应用工具栏中设置的行数、列数与格子边长，必要时重建画板。
+         */
+        function applySize() {
+            if (isEditingDisabled) return;
+            const newCols = parseInt(document.getElementById('inputCols').value);
+            const newRows = parseInt(document.getElementById('inputRows').value);
+            const newCellSize = Math.max(4, parseInt(document.getElementById('inputCellSize').value) || DEFAULT_CELL_SIZE);
+
+            if (!(newCols > 0 && newRows > 0)) return;
+
+            const colsChanged = newCols !== currentGridCols;
+            const rowsChanged = newRows !== currentGridRows;
+            const sizeChanged = newCellSize !== currentCellSize;
+
+            if (!colsChanged && !rowsChanged && !sizeChanged) return;
+            if (colsChanged || rowsChanged) pushUndo();
+
+            if (colsChanged || rowsChanged) {
+                const newMatrix = Array.from({ length: newRows }, () => Array(newCols).fill(null));
+                for (let r = 0; r < Math.min(currentGridRows, newRows); r++) {
+                    for (let c = 0; c < Math.min(currentGridCols, newCols); c++) {
+                        newMatrix[r][c] = currentMatrix[r][c];
+                    }
+                }
+                initGrid(newCols, newRows, newMatrix);
+            } else {
+                initGrid(currentGridCols, currentGridRows, currentMatrix);
+            }
+            setDownloadBtnState(false);
+        }
+
+        /**
+         * 在画板指定方向新增一行或一列。
+         * @param {string} direction - top/bottom/left/right
+         */
+        function addRowOrCol(direction) {
+            if (isEditingDisabled) return;
+            pushUndo();
+            let newCols = currentGridCols, newRows = currentGridRows;
+            if (direction === 'top') { currentMatrix.unshift(new Array(currentGridCols).fill(null)); newRows++; }
+            else if (direction === 'bottom') { currentMatrix.push(new Array(currentGridCols).fill(null)); newRows++; }
+            else if (direction === 'left') { currentMatrix.forEach(row => row.unshift(null)); newCols++; }
+            else if (direction === 'right') { currentMatrix.forEach(row => row.push(null)); newCols++; }
+            document.getElementById('inputCols').value = newCols;
+            document.getElementById('inputRows').value = newRows;
+            initGrid(newCols, newRows, currentMatrix);
+            setDownloadBtnState(false);
+        }
+
+        /**
+         * 在画板指定方向删除一行或一列（至少保留一行/列）。
+         * @param {string} direction - top/bottom/left/right
+         */
+        function removeRowOrCol(direction) {
+            if (isEditingDisabled) return;
+            if ((direction === 'top' || direction === 'bottom') && currentGridRows <= 1) return;
+            if ((direction === 'left' || direction === 'right') && currentGridCols <= 1) return;
+
+            pushUndo();
+            let newCols = currentGridCols, newRows = currentGridRows;
+            if (direction === 'top') { currentMatrix.shift(); newRows--; }
+            else if (direction === 'bottom') { currentMatrix.pop(); newRows--; }
+            else if (direction === 'left') { currentMatrix.forEach(row => row.shift()); newCols--; }
+            else if (direction === 'right') { currentMatrix.forEach(row => row.pop()); newCols--; }
+
+            document.getElementById('inputCols').value = newCols;
+            document.getElementById('inputRows').value = newRows;
+            initGrid(newCols, newRows, currentMatrix);
+            setDownloadBtnState(false);
+        }
+
+        /**
+         * 清空画板（保留行列数）并写入撤销栈。
+         */
+        function clearGrid() {
+            if (isEditingDisabled) return;
+            pushUndo();
+            currentMatrix = Array.from({ length: currentGridRows }, () => Array(currentGridCols).fill(null));
+            // 直接按索引遍历已有的格子，避免 querySelectorAll('.cell') 选择器扫描
+            const children = gridEl.children;
+            for (let i = 0; i < children.length; i++) children[i].style.backgroundColor = '';
+            setDownloadBtnState(false);
+            showToast('🗑️ 画板已清空', 'info');
+        }
+
+        /**
+         * 按指定倍数对画板降采样压缩，每个块取出现次数最多的颜色。
+         */
+        function compressGrid() {
+            let cols = currentGridCols;
+            let rows = currentGridRows;
+            let matrix = currentMatrix;
+            const compress = Math.max(1, Math.min(10, parseInt(document.getElementById('inputCompress').value) || 1));
+            if (compress > 1) {
+                const remC = cols % compress;
+                const newCols = Math.floor(cols / compress) + (remC >= compress / 2 ? 1 : 0);
+                const remR = rows % compress;
+                const newRows = Math.floor(rows / compress) + (remR >= compress / 2 ? 1 : 0);
+                const compMatrix = Array.from({ length: newRows }, () => Array(newCols).fill(null));
+
+                for (let nr = 0; nr < newRows; nr++) {
+                    for (let nc = 0; nc < newCols; nc++) {
+                        const startR = nr * compress;
+                        const endR = Math.min(startR + compress, rows);
+                        const startC = nc * compress;
+                        const endC = Math.min(startC + compress, cols);
+
+                        const countMap = new Map();
+                        let maxCount = 0;
+                        let maxColor = null;
+
+                        for (let r = startR; r < endR; r++) {
+                            for (let c = startC; c < endC; c++) {
+                                const color = matrix[r][c];
+                                if (color) {
+                                    const cnt = (countMap.get(color) || 0) + 1;
+                                    countMap.set(color, cnt);
+                                    if (cnt > maxCount) { maxCount = cnt; maxColor = color; }
+                                }
+                            }
+                        }
+                        compMatrix[nr][nc] = maxColor;
+                    }
+                }
+                cols = newCols; rows = newRows; matrix = compMatrix;
+            }
+            if (matrix && matrix.length > 0) {
+                pushUndo();
+                document.getElementById('inputCols').value = cols;
+                document.getElementById('inputRows').value = rows;
+                initGrid(cols, rows, matrix);
+                document.getElementById('stats').innerHTML = `
+                    <div style="color:#4CAF50; font-weight:bold; margin-bottom:6px;">✅ 已压缩</div>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; line-height:1.5; color:#aaa; font-size:12px;">
+                        <span>尺寸: <b style="color:#fff">${cols}x${rows}</b></span>
+                    </div>
+                `;
+                setDownloadBtnState(false);
+            }
+        }
+
+        //#endregion
+
+        //#region 导入与解析
+        // 公共解析函数：解析文本 -> 返回矩阵
+        /**
+         * 把导入文本（支持 base64 封装或 JSON）解析为颜色矩阵，并尝试推断游戏单元格边长。
+         * @param {string} content - 文件文本内容
+         * @returns {{matrix: Array[], inferredInfo: string, gameCellSize: number}}
+         */
+        function parseBoardText(content) {
+            let parsed = null;
+            if (!content.startsWith('{') && !content.startsWith('[')) {
+                try {
+                    const binaryString = atob(content);
+                    const uint8Array = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) uint8Array[i] = binaryString.charCodeAt(i);
+                    const jsonBytes = uint8Array.slice(4, uint8Array.length - 1);
+                    parsed = JSON.parse(new TextDecoder().decode(jsonBytes));
+                } catch (decodeErr) {
+                    parsed = JSON.parse(content.replace(/'/g, '"'));
+                }
+            } else {
+                parsed = JSON.parse(content.replace(/'/g, '"'));
+            }
+
+            let matrix = null;
+            let inferredInfo = null;
+            let gameCellSize = null;
+
+            if (Array.isArray(parsed)) {
+                matrix = parsed.map(row => row.map(char => {
+                    if (char === '0' || char === 'transparent' || char === null) return null; // 统一返回 null
+                    if (char === 'W') return '#F0F0F0';
+                    if (char.startsWith('#')) return findClosestColor(char);
+                    return char;
+                }));
+            } else if (parsed.PasterData && Array.isArray(parsed.PasterData)) {
+                const pData = parsed.PasterData;
+                if (pData.length === 0) throw new Error("PasterData 为空");
+
+                const guessed = guessCellSizeFromPasterData(pData);
+                if (guessed !== null) {
+                    gameCellSize = guessed;
+                    inferredInfo = `📐 自动推断边长：${gameCellSize}`;
+                } else {
+                    gameCellSize = parseFloat(document.getElementById('inputGameCellSize').value) || DEFAULT_GAME_CELL_SIZE;
+                    inferredInfo = `⚠ 无法推断，回退：${gameCellSize}`;
+                }
+
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                pData.forEach(p => {
+                    minX = Math.min(minX, p.PositionX); minY = Math.min(minY, p.PositionY);
+                    maxX = Math.max(maxX, p.PositionX + p.SizeX); maxY = Math.max(maxY, p.PositionY + p.SizeY);
+                });
+                const cols = Math.round((maxX - minX) / gameCellSize);
+                const rows = Math.round((maxY - minY) / gameCellSize);
+                matrix = Array.from({ length: rows }, () => Array(cols).fill(null)); // 统一填 null
+                pData.forEach(p => {
+                    const hex = pasterIdToColor[p.PasterId];
+                    if (!hex) return;
+                    const startCol = Math.round((p.PositionX - minX) / gameCellSize);
+                    const startRow = Math.round((p.PositionY - minY) / gameCellSize);
+                    const w = Math.round(p.SizeX / gameCellSize);
+                    const h = Math.round(p.SizeY / gameCellSize);
+                    for (let r = 0; r < h; r++) {
+                        for (let c = 0; c < w; c++) {
+                            if (matrix[startRow + r] && matrix[startRow + r][startCol + c] !== undefined) {
+                                matrix[startRow + r][startCol + c] = hex;
+                            }
+                        }
+                    }
+                });
+            }
+
+            if (!matrix || matrix.length === 0) {
+                throw new Error("无法识别文件格式或文件内没有有效数据！");
+            }
+            return { matrix, inferredInfo, gameCellSize };
+        }
+
+        // === 导入逻辑 ===
+        /**
+         * 读取用户选择的文件并导入到画板，成功后更新统计信息。
+         */
+        function importArray(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const content = e.target.result.trim();
+                    // 调用公共函数
+                    const { matrix, inferredInfo, gameCellSize } = parseBoardText(content);
+
+                    if (gameCellSize) {
+                        document.getElementById('inputGameCellSize').value = gameCellSize;
+                    }
+
+                    const rows = matrix.length, cols = matrix[0].length;
+                    pushUndo();
+                    document.getElementById('inputCols').value = cols;
+                    document.getElementById('inputRows').value = rows;
+                    initGrid(cols, rows, matrix);
+
+                    if (inferredInfo) {
+                        document.getElementById('stats').innerHTML = `
+                            <div style="color:#4CAF50; font-weight:bold; margin-bottom:6px;">✅ 已导入</div>
+                            <div style="display:flex; gap:12px; flex-wrap:wrap; line-height:1.5; color:#aaa; font-size:12px;">
+                                <span>尺寸: <b style="color:#fff">${cols}x${rows}</b></span>
+                                <span>${inferredInfo}</span>
+                            </div>
+                        `;
+                    }
+                    setDownloadBtnState(false);
+                } catch (err) {
+                    alert(err.message);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        //#endregion
+
+        //#region 素材库功能
+
+        // 裁剪透明边缘
+        /**
+         * 裁剪矩阵四周的全透明边缘，返回紧凑矩阵；全空则返回空数组。
+         */
+        function trimMatrix(matrix) {
+            let minR = Infinity, minC = Infinity, maxR = -Infinity, maxC = -Infinity;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[0].length; c++) {
+                    if (matrix[r][c]) {
+                        if (r < minR) minR = r;
+                        if (r > maxR) maxR = r;
+                        if (c < minC) minC = c;
+                        if (c > maxC) maxC = c;
+                    }
+                }
+            }
+            if (minR === Infinity) return []; // Empty
+            const newMat = [];
+            for (let r = minR; r <= maxR; r++) {
+                newMat.push(matrix[r].slice(minC, maxC + 1));
+            }
+            return newMat;
+        }
+
+        // 生成预览图
+        /**
+         * 把矩阵按 4 倍缩放绘制到离屏 canvas，生成 PNG 预览的 dataURL。
+         */
+        function generatePreviewDataURL(matrix) {
+            if (!matrix || matrix.length === 0 || !matrix[0]) return '';
+            const rows = matrix.length;
+            const cols = matrix[0].length;
+            const scale = 4;
+            const canvas = document.createElement('canvas');
+            canvas.width = cols * scale;
+            canvas.height = rows * scale;
+            const ctx = canvas.getContext('2d');
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (matrix[r][c]) {
+                        ctx.fillStyle = matrix[r][c];
+                        ctx.fillRect(c * scale, r * scale, scale, scale);
+                    }
+                }
+            }
+            return canvas.toDataURL('image/png');
+        }
+
+        // 渲染素材库分类
+        /**
+         * 渲染素材库顶部的分类栏（含新建按钮、右键删除、拖拽归类）。
+         */
+        function renderCategories() {
+            const bar = document.getElementById('categoryBar');
+            bar.innerHTML = '';
+            const addBtn = document.createElement('button');
+            addBtn.title = '添加分类';
+            addBtn.innerHTML = '＋';
+            addBtn.className = 'category-btn';
+            addBtn.onclick = (e, ev) => { createNewCategory() };
+            bar.appendChild(addBtn);
+            assetCategories.forEach(cat => {
+                const btn = document.createElement('div');
+                btn.className = 'category-btn' + (activeCategory === cat ? ' active' : '');
+                let catLength = 0;
+                if (cat == '全部') {
+                    catLength = assetLibrary.length;
+                } else if (cat == '未分类') {
+                    catLength = assetLibrary.filter(x => !x.category).length;
+                } else {
+                    catLength = assetLibrary.filter(x => x.category == cat).length;
+                }
+                btn.textContent = `${cat} (${catLength})`;
+                btn.dataset.cat = cat;
+                btn.onclick = () => {
+                    if (activeCategory === cat) {
+                        // activeCategory = '全部';
+                        return;
+                    } else {
+                        activeCategory = cat;
+                    }
+                    renderCategories();
+                    renderAssetLibrary();
+                };
+
+                // 新增：右键删除分类（“全部”和“未分类”不可删）
+                btn.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if (cat === '全部' || cat === '未分类') return;
+                    assetCategories = assetCategories.filter(c => c !== cat);
+                    saveCategories();
+                    showToast(`已删除分类 ${cat}`);
+                    // 把该分类下的素材重置为未分类
+                    assetLibrary.forEach(a => { if (a.category === cat) a.category = ''; });
+                    saveLibrary();
+                    if (activeCategory === cat) activeCategory = '全部';
+                    renderCategories();
+                    renderAssetLibrary();
+                };
+
+                // 处理分类按钮接收拖拽
+                btn.addEventListener('mouseenter', () => {
+                    if (draggingAsset && cat != '全部') {
+                        btn.classList.add('drag-over');
+                    }
+                });
+                btn.addEventListener('mouseleave', () => {
+                    btn.classList.remove('drag-over');
+                });
+
+                bar.appendChild(btn);
+            });
+        }
+
+        // 渲染素材库
+        /**
+         * 渲染素材卡片列表，并绑定拖拽到画板、变形、归类与删除等交互。
+         */
+        function renderAssetLibrary() {
+            assetListEl.innerHTML = '';
+            // 根据当前分类过滤
+            const filtered = assetLibrary.filter(asset => {
+                if (activeCategory === '全部') return true;
+                if (activeCategory === '未分类') return !asset.category;
+                return asset.category === activeCategory;
+            });
+            if (filtered.length === 0) {
+                assetListEl.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: #666; font-size: 12px; padding: 20px;">该分类下暂无素材</div>`;
+                return;
+            }
+            // 添加按钮
+            const addBtn = document.createElement('div');
+            addBtn.style.display = 'none';
+            addBtn.className = 'asset-add';
+            addBtn.innerHTML = `<span>+</span>导入素材`;
+            addBtn.onclick = () => document.getElementById('assetFileInput').click();
+            assetListEl.appendChild(addBtn);
+
+            // 渲染列表
+            filtered.forEach((asset) => {
+                const index = assetLibrary.indexOf(asset);
+                const card = document.createElement('div');
+                card.className = 'asset-card';
+                card.draggable = true;
+
+                const thumb = document.createElement('div');
+                thumb.className = 'asset-thumb';
+                const img = document.createElement('img');
+                img.src = asset.preview;
+                thumb.appendChild(img);
+
+                const name = document.createElement('div');
+                name.className = 'asset-name';
+                name.innerHTML = `
+                    <div style="width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold;">${asset.name}</div>
+                    <div style="font-size: 10px; color: #888;">${asset.matrix[0].length} × ${asset.matrix.length}</div>
+                `;
+                name.title = `${asset.name} (${asset.matrix[0].length}x${asset.matrix.length})`;
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'asset-del';
+                delBtn.innerHTML = '✕';
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    assetLibrary.splice(index, 1);
+                    saveLibrary();
+                    renderCategories(); // 删除后更新分类栏
+                    renderAssetLibrary();
+                    showToast(`🗑️ 已删除素材【${asset.name}】`, 'info');
+                };
+
+                card.appendChild(thumb);
+                card.appendChild(name);
+                card.appendChild(delBtn);
+
+                card.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+
+                    draggingAsset = asset;
+                    // 保存原始状态，如果中途取消，素材库不受影响
+                    const originalMatrix = JSON.parse(JSON.stringify(asset.matrix));
+                    const originalPreview = asset.preview;
+                    document.getElementById('dragPreview').style.display = 'none';
+                    document.getElementById('dragToolbar').style.display = 'flex';
+
+                    // 工具栏相关状态
+                    let activeTool = null;
+                    let hoverTimer = null;
+                    const btnEls = document.querySelectorAll('.drag-tool-btn');
+
+                    let lastMouseInGrid = false; // 记录鼠标最后一次是否在网格内
+                    /**
+                     * 拖拽素材过程中的鼠标移动处理：更新预览框位置与吸附状态，并处理变形工具栏的悬停。
+                     */
+                    const onMouseMove = (moveEvent) => {
+                        const mx = moveEvent.clientX;
+                        const my = moveEvent.clientY;
+                        const prev = document.getElementById('dragPreview');
+                        // 1. 优先处理工具栏的悬停与变形逻辑
+                        const tbRect = document.getElementById('dragToolbar').getBoundingClientRect();
+                        const inToolbar = mx >= tbRect.left && mx <= tbRect.right && my >= tbRect.top && my <= tbRect.bottom;
+
+                        if (inToolbar) {
+                            let hoveredBtn = null;
+                            btnEls.forEach(btn => {
+                                const r = btn.getBoundingClientRect();
+                                if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) hoveredBtn = btn;
+                            });
+
+                            if (hoveredBtn) {
+                                const action = hoveredBtn.dataset.action;
+                                if (activeTool !== action) {
+                                    if (hoverTimer) clearTimeout(hoverTimer);
+                                    btnEls.forEach(b => b.classList.remove('active'));
+                                    hoveredBtn.classList.add('active');
+                                    if (action === 'join-grid') {
+                                        // 「导入画布」不再靠悬停 300ms 触发，只高亮，等松开鼠标时执行导入
+                                        activeTool = action;
+                                    } else {
+                                        // 翻转/旋转仍保持悬停 300ms 触发
+                                        hoverTimer = setTimeout(() => {
+                                            if (activeTool !== action) {
+                                                transformAssetMatrix(action);
+                                                activeTool = action;
+                                            }
+                                        }, 300);
+                                    }
+                                }
+                            } else {
+                                if (hoverTimer) clearTimeout(hoverTimer);
+                                btnEls.forEach(b => b.classList.remove('active'));
+                                activeTool = null;
+                            }
+                        } else {
+                            // 离开工具栏，清除状态
+                            if (hoverTimer) clearTimeout(hoverTimer);
+                            btnEls.forEach(b => b.classList.remove('active'));
+                            activeTool = null;
+                        }
+
+                        // 2. 统一更新预览框位置（无论鼠标在哪，预览框都跟随）
+                        const rect = gridEl.getBoundingClientRect();
+                        const aW = draggingAsset.matrix[0].length;
+                        const aH = draggingAsset.matrix.length;
+                        const wPx = aW * currentCellSize;
+                        const hPx = aH * currentCellSize;
+
+                        const isInsideGrid = mx >= rect.left && mx <= rect.right && my >= rect.top && my <= rect.bottom;
+                        // 判断是否在分类区域上
+                        const targetCatBar = document.elementFromPoint(mx, my)?.closest('.category-bar');
+                        prev.style.display = 'block';
+                        prev.style.position = 'fixed';
+                        prev.style.width = wPx + 'px';
+                        prev.style.height = hPx + 'px';
+                        prev.style.backgroundImage = `url(${draggingAsset.preview})`;
+
+                        if (!isInsideGrid) {
+                            // === 鼠标在 Grid 外部（包括在工具栏上）：平滑跟随，红色警告 ===
+                            prev.style.left = (mx - wPx / 2) + 'px';
+                            prev.style.top = (my - hPx / 2) + 'px';
+
+                            if (targetCatBar) {
+                                prev.style.borderColor = '#4CAF50';
+                                prev.style.backgroundColor = '';
+                                prev.style.backgroundImage = '';
+                            } else {
+                                prev.style.borderColor = '#f44336';
+                                prev.style.backgroundColor = 'rgba(244, 67, 54, 0.4)';
+                            }
+                        } else {
+                            // === 鼠标在 Grid 内部：吸附网格，黄/透明判定 ===
+                            const mouseCol = Math.floor((mx - rect.left) / currentCellSize);
+                            const mouseRow = Math.floor((my - rect.top) / currentCellSize);
+
+                            const startC = mouseCol - Math.floor(aW / 2);
+                            const startR = mouseRow - Math.floor(aH / 2);
+
+                            prev.style.left = (rect.left + startC * currentCellSize) + 'px';
+                            prev.style.top = (rect.top + startR * currentCellSize) + 'px';
+
+                            const isOutOfBounds = startC < 0 || startR < 0 || startC + aW > currentGridCols || startR + aH > currentGridRows;
+
+                            if (isOutOfBounds) {
+                                prev.style.borderColor = '#ff9800';
+                                prev.style.backgroundColor = 'rgba(255, 152, 0, 0.3)';
+                            } else {
+                                prev.style.borderColor = '#2196F3';
+                                prev.style.backgroundColor = 'transparent';
+                            }
+                        }
+                    };
+                    /**
+                     * 松开鼠标时完成放置：把素材写入画板或归入分类，并恢复素材库中的原始数据。
+                     */
+                    const onMouseUp = (upEvent) => {
+                        document.removeEventListener('mousemove', onMouseMove);
+                        document.removeEventListener('mouseup', onMouseUp);
+
+                        const mx = upEvent.clientX;
+                        const my = upEvent.clientY;
+
+                        // 必须在隐藏工具栏之前判断松开点是否落在「⏬ 导入画布」按钮上。
+                        // 用坐标比对而非 elementFromPoint，避免被跟随鼠标的预览框遮挡而误判。
+                        const joinBtn = Array.from(btnEls).find(b => b.dataset.action === 'join-grid');
+                        let wantJoinGrid = false;
+                        if (joinBtn) {
+                            const jr = joinBtn.getBoundingClientRect();
+                            wantJoinGrid = mx >= jr.left && mx <= jr.right && my >= jr.top && my <= jr.bottom;
+                        }
+
+                        if (hoverTimer) clearTimeout(hoverTimer);
+                        document.getElementById('dragPreview').style.display = 'none';
+                        document.getElementById('dragToolbar').style.display = 'none';
+                        btnEls.forEach(b => b.classList.remove('active'));
+
+                        if (!draggingAsset) return;
+
+                        const rect = gridEl.getBoundingClientRect();
+
+                        // 松开在「导入画布」按钮上：整块覆盖导入画布（走画板导入解析，含颜色映射）
+                        if (wantJoinGrid) {
+                            applyGridToBoard(draggingAsset.matrix);
+                            showToast(`⏬ ${draggingAsset.name} 已导入画布`, 'success');
+                        }
+                        // 只有鼠标松开时在画布内，才执行放置
+                        else if (mx >= rect.left && mx <= rect.right && my >= rect.top && my <= rect.bottom) {
+                            const aW = draggingAsset.matrix[0].length;
+                            const aH = draggingAsset.matrix.length;
+                            const mouseCol = Math.floor((mx - rect.left) / currentCellSize);
+                            const mouseRow = Math.floor((my - rect.top) / currentCellSize);
+
+                            // 落点同样以中心点计算起点
+                            const startC = mouseCol - Math.floor(aW / 2);
+                            const startR = mouseRow - Math.floor(aH / 2);
+
+                            pushUndo();
+                            for (let r = 0; r < aH; r++) {
+                                for (let c = 0; c < aW; c++) {
+                                    const targetR = startR + r;
+                                    const targetC = startC + c;
+                                    // 只覆盖合法范围内的非透明格子
+                                    if (targetR >= 0 && targetR < currentGridRows && targetC >= 0 && targetC < currentGridCols) {
+                                        if (draggingAsset.matrix[r][c]) {
+                                            currentMatrix[targetR][targetC] = draggingAsset.matrix[r][c];
+                                        }
+                                    }
+                                }
+                            }
+                            refreshCanvasFromMatrix();
+                            setDownloadBtnState(false);
+                            showToast(`🖼️ ${draggingAsset.name} 已放置`, 'success');
+                        }
+                        else {
+                            const targetCatBtn = document.elementFromPoint(mx, my)?.closest('.category-btn');
+                            // 2. 如果松开在分类栏上，则加入分类
+                            if (targetCatBtn) {
+                                const newCat = targetCatBtn.dataset.cat;
+                                if (!newCat || newCat === '全部') {
+                                    showToast('⚠ 不能移动到这里', 'warn');
+                                }
+                                else if (newCat !== draggingAsset.category) {
+                                    // 如果是未分类，存为空字符串
+                                    draggingAsset.category = (newCat === '未分类') ? '' : newCat;
+                                    saveLibrary();
+                                    renderCategories();
+                                    renderAssetLibrary();
+                                    showToast(`✅ 已将【${draggingAsset.name}】移入【${newCat}】`, 'success');
+                                }
+                            }
+                        }
+
+                        // 恢复素材库里的原始数据
+                        asset.matrix = originalMatrix;
+                        asset.preview = originalPreview;
+                        draggingAsset = null;
+                    };
+                    document.addEventListener('mousemove', onMouseMove);
+                    document.addEventListener('mouseup', onMouseUp);
+                });
+
+                card.addEventListener('dragend', () => {
+                    draggingAsset = null;
+                    document.getElementById('dragPreview').style.display = 'none';
+                });
+
+                assetListEl.appendChild(card);
+            });
+        }
+
+        /**
+         * 弹窗输入名称并新建一个素材分类。
+         */
+        async function createNewCategory() {
+            const name = await openPromptModal('📁 新建分类', '', '请输入新分类名称（如：武器、底座、边框）');
+            if (name && name !== '全部' && name !== '未分类') {
+                if (!assetCategories.includes(name)) {
+                    assetCategories.push(name);
+                    saveCategories(); // 立即保存分类列表
+                }
+                renderCategories();
+                renderAssetLibrary();
+                showToast('✅ 新建分类成功，可将素材拖入', 'success');
+            }
+        }
+
+        //保存素材
+        /**
+         * 把当前素材库序列化后保存到 localStorage。
+         */
+        function saveLibrary() {
+            localStorage.setItem('pixel_assets_lib', JSON.stringify(pixelAssetsLibConvert(assetLibrary, '0')));
+        }
+
+        // 新增：保存分类列表
+        /**
+         * 把分类列表保存到 localStorage。
+         */
+        function saveCategories() {
+            localStorage.setItem('pixel_asset_categories', JSON.stringify(assetCategories));
+        }
+
+        /**
+         * 把当前画板（裁剪后）保存为一个素材，可指定名称与分类。
+         */
+        async function saveAsAsset() {
+            if (isEditingDisabled) return;
+            const trimmed = trimMatrix(currentMatrix);
+            if (trimmed.length === 0) {
+                showToast('⚠ 当前画布是空的，无法保存素材', 'warn');
+                return;
+            }
+            const defaultName = `素材_${new Date().toLocaleTimeString().replace(/:/g, '')}`;
+            const name = await openPromptModal('💾 存为素材', defaultName, '请输入素材名称：');
+            if (!name) return;
+            let category = '';
+            if (activeCategory && activeCategory != '全部' && activeCategory != '未分类') {
+                category = activeCategory;
+            }
+            const asset = {
+                name: name,
+                matrix: trimmed,
+                preview: generatePreviewDataURL(trimmed),
+                category: category
+            };
+            assetLibrary.push(asset);
+            saveLibrary();
+            renderCategories();
+            renderAssetLibrary();
+            showToast('✅ 已保存到素材库', 'success');
+        }
+
+        //导入素材
+        /**
+         * 读取文件解析为矩阵，并作为素材导入素材库。
+         */
+        function importAssetFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function (e) {
+                try {
+                    const content = e.target.result.trim();
+                    // 调用公共函数
+                    const { matrix } = parseBoardText(content);
+
+                    const trimmed = trimMatrix(matrix);
+                    if (trimmed.length === 0) {
+                        showToast('⚠ 导入的文件没有有效图形', 'warn');
+                        return;
+                    }
+                    const defaultName = file.name.replace(/\.[^/.]+$/, "");
+                    const name = await openPromptModal('📦 导入素材', defaultName, '请输入素材名称：');
+                    if (!name) return;
+
+                    const asset = {
+                        name: name,
+                        matrix: trimmed,
+                        preview: generatePreviewDataURL(trimmed),
+                        category: activeCategory
+                    };
+                    assetLibrary.push(asset);
+                    saveLibrary();
+                    renderCategories();
+                    renderAssetLibrary();
+                    showToast('✅ 素材已导入库中', 'success');
+                } catch (err) {
+                    alert(err.message);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+        //#endregion
+
+        //#region 生成配置，下载相关
+        // === 确定性随机数：同一份矩阵总是得到同一搜索序列，保证结果可复现 ===
+        // 用矩阵内容算出种子，再喂给 mulberry32；不同图的种子不同，仍保留搜索多样性。
+        /**
+         * 用矩阵内容计算固定哈希种子（FNV-1a），保证相同图像得到相同搜索序列。
+         */
+        function matrixSeed(matrix, rows, cols) {
+            let h = 2166136261 >>> 0; // FNV-1a 初值
+            for (let r = 0; r < rows; r++) {
+                const row = matrix[r];
+                for (let c = 0; c < cols; c++) {
+                    const v = row[c];
+                    if (!v) continue;
+                    // 颜色字符串混进哈希
+                    for (let k = 0; k < v.length; k++) {
+                        h ^= v.charCodeAt(k);
+                        h = Math.imul(h, 16777619) >>> 0;
+                    }
+                    h ^= 0x9e3779b9; // 颜色分隔
+                    h = Math.imul(h, 16777619) >>> 0;
+                }
+            }
+            return h >>> 0;
+        }
+
+        /**
+         * 基于种子创建 mulberry32 伪随机数发生器，返回 [0,1) 随机数函数。
+         */
+        function makeRng(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a = (a + 0x6D2B79F5) >>> 0;
+                let t = a;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        /**
+         * 旧版贪心矩形分解（面积最大优先），已停用，保留供对比/回退。
+         */
+        function decomposeGreedy(matrix, rows, cols) {
+            const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+            const rects = [];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const color = matrix[r][c];
+                    if (!color || visited[r][c]) continue;
+                    if (!colorToPasterId[color]) { visited[r][c] = true; continue; }
+
+                    let maxW = 0;
+                    while (c + maxW < cols && matrix[r][c + maxW] === color && !visited[r][c + maxW]) maxW++;
+
+                    let bestW = 1, bestH = 1, maxArea = 0;
+                    for (let w = 1; w <= maxW; w++) {
+                        let h = 1;
+                        while (r + h < rows) {
+                            let ok = true;
+                            for (let i = 0; i < w; i++) {
+                                if (matrix[r + h][c + i] !== color || visited[r + h][c + i]) { ok = false; break; }
+                            }
+                            if (!ok) break;
+                            h++;
+                        }
+                        if (w * h > maxArea) { maxArea = w * h; bestW = w; bestH = h; }
+                    }
+                    for (let i = 0; i < bestH; i++)
+                        for (let j = 0; j < bestW; j++) visited[r + i][c + j] = true;
+                    rects.push({ r, c, w: bestW, h: bestH, color });
+                }
+            }
+            return rects;
+        }
+
+        /**
+         * 旧版矩形分解：按颜色层级覆盖、以矩形面积评分，保留供回退。
+         */
+        function decomposeWithOverlap(matrix, rows, cols, colorOrder) {
+            const n = rows * cols;
+            const rankMap = new Map();
+            for (let i = 0; i < colorOrder.length; i++) rankMap.set(colorOrder[i], i);
+
+            const rankGrid = new Int32Array(n);
+            for (let r = 0; r < rows; r++) {
+                const base = r * cols, row = matrix[r];
+                for (let c = 0; c < cols; c++) {
+                    const v = row[c];
+                    const rk = v ? rankMap.get(v) : undefined;
+                    rankGrid[base + c] = (rk === undefined) ? -1 : rk;
+                }
+            }
+
+            const covered = new Uint8Array(n);
+            const rects = [];
+
+            for (let level = 0; level < colorOrder.length; level++) {
+                const color = colorOrder[level];
+                for (let r = 0; r < rows; r++) {
+                    const base = r * cols;
+                    for (let c = 0; c < cols; c++) {
+                        const idx = base + c;
+                        if (rankGrid[idx] !== level || covered[idx]) continue;
+
+                        let maxW = 0;
+                        while (c + maxW < cols && rankGrid[idx + maxW] >= level) maxW++;
+
+                        let bestW = 1, bestH = 1, bestArea = 0;
+                        for (let w = 1; w <= maxW; w++) {
+                            let h = 1;
+                            while (r + h < rows) {
+                                const nextBase = (r + h) * cols + c;
+                                let ok = true;
+                                for (let i = 0; i < w; i++) {
+                                    if (rankGrid[nextBase + i] < level) { ok = false; break; }
+                                }
+                                if (!ok) break;
+                                h++;
+                            }
+                            const area = w * h;
+                            if (area > bestArea) { bestArea = area; bestW = w; bestH = h; }
+                        }
+
+                        for (let i = 0; i < bestH; i++) {
+                            const rowBase = (r + i) * cols + c;
+                            for (let j = 0; j < bestW; j++) {
+                                if (rankGrid[rowBase + j] === level) covered[rowBase + j] = 1;
+                            }
+                        }
+                        rects.push({ r, c, w: bestW, h: bestH, color });
+                    }
+                }
+            }
+            return rects;
+        }
+
+        // === V2 矩形分解：评分准则由「矩形面积」改为「矩形内本层未覆盖格子数」===
+        // 背景：原算法对每个未覆盖格，选 area=w*h 最大的矩形。但矩形会延伸到更高 rank
+        //       的颜色（那些格子会被上层盖回来），面积大并不等于真正消灭的本层格子多。
+        //       改用 own=本层(===level)且未覆盖的格子数评分，实测矩形数下降 7%~13%，
+        //       且覆盖依然完整合法（已用逐格重放验证）。旧函数保留，可随时回退对比。
+        /**
+         * 新版矩形分解：以“本层未覆盖格子数”评分，实测生成的矩形数更少。
+         */
+        function decomposeWithOverlapV2(matrix, rows, cols, colorOrder) {
+            const n = rows * cols;
+            const rankMap = new Map();
+            for (let i = 0; i < colorOrder.length; i++) rankMap.set(colorOrder[i], i);
+
+            const rankGrid = new Int32Array(n);
+            for (let r = 0; r < rows; r++) {
+                const base = r * cols, row = matrix[r];
+                for (let c = 0; c < cols; c++) {
+                    const v = row[c];
+                    const rk = v ? rankMap.get(v) : undefined;
+                    rankGrid[base + c] = (rk === undefined) ? -1 : rk;
+                }
+            }
+
+            const covered = new Uint8Array(n);
+            const rects = [];
+
+            for (let level = 0; level < colorOrder.length; level++) {
+                const color = colorOrder[level];
+                for (let r = 0; r < rows; r++) {
+                    const base = r * cols;
+                    for (let c = 0; c < cols; c++) {
+                        const idx = base + c;
+                        if (rankGrid[idx] !== level || covered[idx]) continue;
+
+                        let maxW = 0;
+                        while (c + maxW < cols && rankGrid[idx + maxW] >= level) maxW++;
+
+                        let bestW = 1, bestH = 1, bestOwn = -1;
+                        for (let w = 1; w <= maxW; w++) {
+                            let h = 1;
+                            while (r + h < rows) {
+                                const nextBase = (r + h) * cols + c;
+                                let ok = true;
+                                for (let i = 0; i < w; i++) {
+                                    if (rankGrid[nextBase + i] < level) { ok = false; break; }
+                                }
+                                if (!ok) break;
+                                h++;
+                            }
+                            // 统计该候选矩形真正消灭的本层未覆盖格子数
+                            let own = 0;
+                            for (let a = 0; a < h; a++) {
+                                const rb = (r + a) * cols + c;
+                                for (let b = 0; b < w; b++) {
+                                    const id = rb + b;
+                                    if (rankGrid[id] === level && !covered[id]) own++;
+                                }
+                            }
+                            if (own > bestOwn) { bestOwn = own; bestW = w; bestH = h; }
+                        }
+
+                        for (let i = 0; i < bestH; i++) {
+                            const rowBase = (r + i) * cols + c;
+                            for (let j = 0; j < bestW; j++) {
+                                if (rankGrid[rowBase + j] === level) covered[rowBase + j] = 1;
+                            }
+                        }
+                        rects.push({ r, c, w: bestW, h: bestH, color });
+                    }
+                }
+            }
+            return rects;
+        }
+
+        // 统一分派：optimizeAsync 内部通过它调用，开关切换不改动调用点
+        /**
+         * 分解算法统一入口：根据 USE_V2_DECOMPOSE 开关分派到新版或旧版实现。
+         */
+        function decomposeForOptimize(matrix, rows, cols, colorOrder) {
+            return USE_V2_DECOMPOSE
+                ? decomposeWithOverlapV2(matrix, rows, cols, colorOrder)
+                : decomposeWithOverlap(matrix, rows, cols, colorOrder);
+        }
+
+        /**
+         * 把同色且相邻、合并后仍满足覆盖约束的小矩形两两合并，减少矩形总数。
+         */
+        function mergeSameColorRects(rects, matrix, rows, cols, colorOrder) {
+            const rank = new Map();
+            colorOrder.forEach((col, i) => rank.set(col, i));
+
+            const groups = new Map();
+            for (const rect of rects) {
+                if (!groups.has(rect.color)) groups.set(rect.color, []);
+                groups.get(rect.color).push(rect);
+            }
+
+            const result = [];
+            for (const [color, list0] of groups) {
+                const myRank = rank.get(color);
+                /**
+                 * mergeSameColorRects 内部谓词：判断某格能否被当前颜色矩形覆盖（同色或更高层级）。
+                 */
+                const canCover = (r, c) => {
+                    const v = matrix[r][c];
+                    if (!v) return false;
+                    if (v === color) return true;
+                    const rk = rank.get(v);
+                    return rk !== undefined && rk > myRank;
+                };
+                /**
+                 * mergeSameColorRects 内部谓词：判断整个矩形区域是否都可被当前颜色覆盖。
+                 */
+                const checkRegion = (rect) => {
+                    if (rect.r < 0 || rect.c < 0 || rect.r + rect.h > rows || rect.c + rect.w > cols) return false;
+                    for (let i = 0; i < rect.h; i++)
+                        for (let j = 0; j < rect.w; j++)
+                            if (!canCover(rect.r + i, rect.c + j)) return false;
+                    return true;
+                };
+
+                let list = list0.slice();
+                let changed = true;
+                while (changed) {
+                    changed = false;
+                    for (let i = 0; i < list.length; i++) {
+                        if (!list[i]) continue;
+                        for (let j = i + 1; j < list.length; j++) {
+                            if (!list[j]) continue;
+                            const a = list[i], b = list[j];
+                            let merged = null;
+
+                            if (a.h === b.h && a.r === b.r) {
+                                const L = a.c < b.c ? a : b;
+                                const R = a.c < b.c ? b : a;
+                                if (L.c + L.w === R.c) {
+                                    const m = { r: a.r, c: L.c, w: L.w + R.w, h: a.h, color };
+                                    if (checkRegion(m)) merged = m;
+                                }
+                            }
+                            if (!merged && a.w === b.w && a.c === b.c) {
+                                const T = a.r < b.r ? a : b;
+                                const B = a.r < b.r ? b : a;
+                                if (T.r + T.h === B.r) {
+                                    const m = { r: T.r, c: a.c, w: a.w, h: T.h + B.h, color };
+                                    if (checkRegion(m)) merged = m;
+                                }
+                            }
+
+                            if (merged) {
+                                list[i] = merged;
+                                list[j] = null;
+                                changed = true;
+                            }
+                        }
+                    }
+                    list = list.filter(x => x);
+                }
+                result.push(...list);
+            }
+            result.sort((a, b) => (rank.get(a.color) ?? 0) - (rank.get(b.color) ?? 0));
+            return result;
+        }
+
+        // 首次分解：试几个确定性颜色序取最优，完全无随机，结果稳定可复现。
+        // 实验显示面积降序多为最优，首次出现序次之（偶尔反超），面积升序兜底。
+        /**
+         * 首次生成时用多个确定性颜色序分别分解，取矩形数最少的结果（无随机、可复现）。
+         */
+        function decomposeInitial(matrix, rows, cols, counts) {
+            const colors = Array.from(counts.keys());
+            if (colors.length === 0) return [];
+            const orders = [
+                colors.slice().sort((a, b) => counts.get(b) - counts.get(a)), // 面积降序
+                colors.slice(),                                              // 首次出现序
+                colors.slice().sort((a, b) => counts.get(a) - counts.get(b))  // 面积升序
+            ];
+            let best = null;
+            for (const order of orders) {
+                const rects = mergeSameColorRects(
+                    decomposeForOptimize(matrix, rows, cols, order), matrix, rows, cols, order);
+                if (!best || rects.length < best.length) best = rects;
+            }
+            return best;
+        }
+
+        /**
+         * 后台异步优化：用固定种子搜索最优颜色排列以最小化矩形数，达标或收敛后结束。
+         * @returns 最优矩形列表与迭代次数/耗时等信息
+         */
+        async function optimizeAsync(matrix, rows, cols, target, maxMs, progressCb, cancelRef) {
+            const startTime = performance.now();
+
+            const counts = new Map();
+            let nonEmpty = 0;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const v = matrix[r][c];
+                    if (v && colorToPasterId[v]) {
+                        counts.set(v, (counts.get(v) || 0) + 1);
+                        nonEmpty++;
+                    }
+                }
+            }
+            const colors = Array.from(counts.keys());
+            if (colors.length === 0) {
+                return { rects: [], iterations: 0, timeMs: 0, nonEmpty: 0, canceled: false };
+            }
+
+            let bestRects = null, bestOrder = null, bestCount = Infinity;
+            let iterations = 0;
+
+            /**
+             * optimizeAsync 内部：评估一个颜色序，若更优则更新当前最优解。
+             */
+            const tryOrder = (order) => {
+                iterations++;
+                const rects = decomposeForOptimize(matrix, rows, cols, order);
+                if (rects.length < bestCount) {
+                    bestCount = rects.length;
+                    bestRects = rects;
+                    bestOrder = order.slice();
+                }
+            };
+
+            const byAreaDesc = colors.slice().sort((a, b) => counts.get(b) - counts.get(a));
+            const byAreaAsc = colors.slice().sort((a, b) => counts.get(a) - counts.get(b));
+
+            tryOrder(byAreaDesc);
+            if (bestCount <= target) {
+                const finalRects = mergeSameColorRects(bestRects, matrix, rows, cols, bestOrder);
+                return { rects: finalRects, iterations, timeMs: performance.now() - startTime, nonEmpty, canceled: false };
+            }
+            tryOrder(byAreaAsc);
+            if (bestCount <= target) {
+                const finalRects = mergeSameColorRects(bestRects, matrix, rows, cols, bestOrder);
+                return { rects: finalRects, iterations, timeMs: performance.now() - startTime, nonEmpty, canceled: false };
+            }
+
+            const nColors = colors.length;
+            // 固定种子 RNG：同一份矩阵 → 同一搜索序列 → 结果可复现
+            const rng = makeRng(matrixSeed(matrix, rows, cols));
+            // 收敛即停：连续这么多次迭代无改进就结束。实测收敛点多在 200~1200 次，
+            // 远早于 5 秒预算，因此终止由收敛决定而非机器速度，结果彻底确定、且不必干等满 5 秒。
+            const STALL_LIMIT = 1200;
+            let stallCount = 0;
+            let converged = false;
+
+            while (!cancelRef.canceled && !converged && performance.now() - startTime < maxMs) {
+                const sliceStart = performance.now();
+                while (performance.now() - sliceStart < 100
+                    && performance.now() - startTime < maxMs
+                    && !cancelRef.canceled && !converged) {
+                    iterations++;
+                    let candidate;
+                    if (nColors < 2 || rng() < 0.08) {
+                        candidate = colors.slice();
+                        for (let i = candidate.length - 1; i > 0; i--) {
+                            const j = Math.floor(rng() * (i + 1));
+                            [candidate[i], candidate[j]] = [candidate[j], candidate[i]];
+                        }
+                    } else {
+                        candidate = bestOrder.slice();
+                        let i = Math.floor(rng() * nColors);
+                        let j = Math.floor(rng() * nColors);
+                        while (i === j) j = Math.floor(rng() * nColors);
+                        [candidate[i], candidate[j]] = [candidate[j], candidate[i]];
+                    }
+                    const rects = decomposeForOptimize(matrix, rows, cols, candidate);
+                    if (rects.length < bestCount) {
+                        bestCount = rects.length;
+                        bestRects = rects;
+                        bestOrder = candidate;
+                        stallCount = 0;
+                        if (bestCount <= target) break;
+                    } else {
+                        if (++stallCount >= STALL_LIMIT) { converged = true; break; }
+                    }
+                }
+                if (progressCb) {
+                    // 合并后口径：既用于显示，也把对应的解一并带出，供 UI 保存当前最优
+                    const merged = bestRects
+                        ? mergeSameColorRects(bestRects, matrix, rows, cols, bestOrder)
+                        : [];
+                    progressCb({
+                        bestCount,
+                        mergedCount: merged.length,
+                        bestMergedRects: merged,
+                        iterations,
+                        elapsedMs: performance.now() - startTime,
+                        maxMs, target
+                    });
+                }
+                await new Promise(r => setTimeout(r, 0));
+                if (bestCount <= target) break;
+            }
+
+            const finalRects = mergeSameColorRects(bestRects, matrix, rows, cols, bestOrder);
+            return {
+                rects: finalRects,
+                iterations,
+                timeMs: performance.now() - startTime,
+                nonEmpty,
+                canceled: cancelRef.canceled,
+                targetReached: finalRects.length <= target
+            };
+        }
+
+        /**
+         * 根据对齐方式计算图案在游戏画布中的 X/Y 偏移。
+         */
+        function computeOffset(cols, rows, gameCellSize, alignMode) {
+            const totalWidth = cols * gameCellSize;
+            const totalHeight = rows * gameCellSize;
+            let offsetX = 0, offsetY = 0;
+
+            if (alignMode.includes('center') || alignMode === 'top-center' || alignMode === 'bottom-center') {
+                offsetX = (CANVAS_WIDTH - totalWidth) / 2.0;
+            } else if (alignMode.includes('right')) {
+                offsetX = CANVAS_WIDTH - totalWidth;
+            }
+            if (alignMode === 'center' || alignMode.startsWith('middle')) {
+                offsetY = (CANVAS_HEIGHT - totalHeight) / 2.0;
+            } else if (alignMode.startsWith('bottom')) {
+                offsetY = CANVAS_HEIGHT - totalHeight;
+            }
+            return { offsetX, offsetY };
+        }
+
+        /**
+         * 生成配置主流程：首次即输出结果，超限时后台继续优化并实时刷新图块数。
+         */
+        async function generateJSON() {
+            if (isEditingDisabled) return;
+            const btn = document.getElementById('generateBtn');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            try {
+                let cols = currentGridCols;
+                let rows = currentGridRows;
+                let matrix = currentMatrix;
+
+                let gameCellSize = parseFloat(document.getElementById('inputGameCellSize').value);
+                if (isNaN(gameCellSize) || gameCellSize <= 0) gameCellSize = DEFAULT_GAME_CELL_SIZE;
+
+                const alignMode = document.getElementById('alignSelect').value;
+
+                // === 统计颜色 ===
+                const counts = new Map();
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const v = matrix[r][c];
+                        if (v && colorToPasterId[v]) counts.set(v, (counts.get(v) || 0) + 1);
+                    }
+                }
+                const colors = Array.from(counts.keys());
+
+                // === 首次生成：多个确定性颜色序取最优，稳定可复现，不再跑贪心 ===
+                const firstRects = decomposeInitial(matrix, rows, cols, counts);
+
+                // 第一次就显示"生成成功"样式；此时 base64 已是这份首次结果，立即可下载。
+                // 若矩形数超限、后台还要继续优化，则在"仍超限"前挂一个 loading 图标。
+                const needOptimize = colors.length > 0 && firstRects.length > OPTIMIZE_THRESHOLD;
+                outputResult(firstRects, cols, rows, gameCellSize, alignMode,
+                    { optimizing: needOptimize });
+
+                // 空画板或首次已达标：无需继续优化。
+                if (!needOptimize) return;
+
+                // === 后台继续优化：当前最优解实时写回"图块"数字 ===
+                const cancelRef = { canceled: false };
+                // 显示值单调下降：优化器内部 bestCount 用的是"未合并"矩形数，
+                // 而这里显示的是"合并后"数，两者口径不同——未合并更少的解合并后未必更少。
+                // 因此只在新值严格小于当前显示值时才更新，避免图块数回升。
+                let displayCount = firstRects.length;
+                let bestDisplayRects = firstRects; // 与显示值对应的最优解（合并后口径）
+
+                /**
+                 * 优化进度回调：仅在更优时把当前最优解写回“图块”数，并按阈值显隐“仍超限”提示。
+                 */
+                const progressCb = (info) => {
+                    if (info.mergedCount >= displayCount) return; // 不比当前显示更优，忽略
+                    displayCount = info.mergedCount;
+                    if (info.bestMergedRects) bestDisplayRects = info.bestMergedRects;
+                    const tileNum = document.getElementById('resultTileNum');
+                    if (tileNum) tileNum.textContent = displayCount;
+                    const warn = document.getElementById('resultWarn');
+                    if (warn) warn.style.display = displayCount > OPTIMIZE_THRESHOLD ? '' : 'none';
+                };
+
+                await new Promise(r => setTimeout(r, 50));
+
+                try {
+                    // 返回值仅用于收尾；显示与最终配置都以 bestDisplayRects（单调最优）为准
+                    await optimizeAsync(
+                        matrix, rows, cols, OPTIMIZE_THRESHOLD, OPT_BUDGET_MS, progressCb, cancelRef);
+                } catch (e) {
+                    console.error(e);
+                    stopOptimizing(); // 出错就保留首次成功结果，停掉 loading
+                    return;
+                }
+
+                // 优化完成：用整个过程中记录到的最优解（合并后口径）刷新，保证最终数字不回升、配置与显示一致。
+                outputResult(bestDisplayRects, cols, rows, gameCellSize, alignMode,
+                    { optimizing: false });
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // 停掉"仍超限"前的 loading 图标（优化中断/出错时用）
+        /**
+         * 隐藏“仍超限”前的 loading 图标（优化中断或出错时调用）。
+         */
+        function stopOptimizing() {
+            const spin = document.getElementById('optSpinner');
+            if (spin) spin.style.display = 'none';
+        }
+
+        /**
+         * 把矩形列表编码成 .info 配置的 base64，并渲染“生成成功”统计区。
+         */
+        function outputResult(rects, cols, rows, gameCellSize, alignMode, meta) {
+            meta = meta || {};
+            const { offsetX, offsetY } = computeOffset(cols, rows, gameCellSize, alignMode);
+
+            const resultArray = rects.map(rect => ({
+                "FlipType": 0, "GroupId": -1,
+                "PasterId": colorToPasterId[rect.color],
+                "PositionX": Number((offsetX + rect.c * gameCellSize).toFixed(1)),
+                "PositionY": Number((offsetY + rect.r * gameCellSize).toFixed(1)),
+                "Rotation": 0, "ShapeId": FIXED_SHAPE_ID,
+                "SizeX": rect.w * gameCellSize,
+                "SizeY": rect.h * gameCellSize,
+                "Transparency": 100
+            }));
+
+            const finalOutput = { "ModuleData": [], "PasterData": resultArray, "Version": 1 };
+            const jsonString = JSON.stringify(finalOutput);
+            const jsonBytes = new TextEncoder().encode(jsonString);
+            const dataLength = jsonBytes.length + 1;
+
+            const allBytes = new Uint8Array(4 + dataLength);
+            new DataView(allBytes.buffer).setUint32(0, dataLength, true);
+            allBytes.set(jsonBytes, 4);
+            allBytes[4 + jsonBytes.length] = 0;
+
+            let binaryString = '';
+            const chunkSize = 8192;
+            for (let i = 0; i < allBytes.length; i += chunkSize) {
+                binaryString += String.fromCharCode.apply(
+                    null, allBytes.subarray(i, Math.min(i + chunkSize, allBytes.length)));
+            }
+            currentBase64 = btoa(binaryString);
+
+            const alignSelect = document.getElementById('alignSelect');
+            const alignText = alignSelect.options[alignSelect.selectedIndex].text;
+
+            // 矩形数超过阈值时右上角显示"仍超限"，带 id 便于优化过程中实时同步。
+            // 后台仍在优化时，在文字前挂一个旋转 loading 图标；优化完成后移除。
+            const spinnerHtml = meta.optimizing
+                ? `<span id="optSpinner" class="opt-spinner"></span>`
+                : '';
+            const warnStyle = resultArray.length > OPTIMIZE_THRESHOLD ? '' : 'display:none;';
+            const warnHtml = `<span id="resultWarn" style="${warnStyle}color:#f44336;font-weight:bold;">${spinnerHtml}⚠ 仍超限</span>`;
+
+            document.getElementById('stats').innerHTML = `
+                <div style="color:#4CAF50; font-weight:bold; margin-bottom: 8px; display:flex; justify-content:space-between;">
+                    <span>✅ 生成成功</span>
+                    ${warnHtml}
+                </div>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; line-height:1.5; color:#aaa; font-size:12px;">
+                    <span>尺寸: <b style="color:#fff">${cols}x${rows}</b></span>
+                    <span>图块: <b style="color:#fff" id="resultTileNum">${resultArray.length}</b></span>
+                    <span>边长: <b style="color:#fff">${gameCellSize}</b></span>
+                    <span>对齐: <b style="color:#fff">${alignText}</b></span>
+                </div>
+            `;
+            setDownloadBtnState(true);
+        }
+
+        // === 下载逻辑 ===
+        /**
+         * 生成带时间戳的默认下载文件名。
+         */
+        function generateDefaultFileName() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `pixel_board_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.info`;
+        }
+
+        /**
+         * 打开下载弹窗并预填默认文件名。
+         */
+        function openDownloadModal() {
+            if (!currentBase64) {
+                showToast('⚠ 没有内容可下载，请先点击【生成配置】', 'warn');
+                return;
+            }
+            const input = document.getElementById('fileNameInput');
+            input.value = generateDefaultFileName();
+            document.getElementById('downloadModal').style.display = 'flex';
+            setTimeout(() => { input.focus(); input.select(); }, 0);
+        }
+
+        /**
+         * 关闭下载弹窗。
+         */
+        function closeDownloadModal() {
+            document.getElementById('downloadModal').style.display = 'none';
+        }
+
+        /**
+         * 校验文件名并将当前配置以 .info 文件下载。
+         */
+        function confirmDownload() {
+            let name = document.getElementById('fileNameInput').value.trim();
+            if (!name) name = generateDefaultFileName();
+            if (!name.toLowerCase().endsWith('.info')) name += '.info';
+            name = name.replace(/[\\/:*?"<>|]/g, '_');
+
+            if (!currentBase64) {
+                showToast('⚠ 没有内容可下载', 'warn');
+                return;
+            }
+
+            const blob = new Blob([currentBase64], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            closeDownloadModal();
+            showToast(`✅ 已下载：${name}`, 'success');
+        }
+
+        //#endregion
+
+        //#region 辅助模态框相关
+
+        // === 输入弹窗（替代原生 prompt，复用下载弹窗的结构与样式） ===
+        let __promptModalResolve = null;
+
+        // 返回 Promise<string|null>：确定 -> 输入框内容（可能为空串），取消 -> null
+        /**
+         * 打开通用输入弹窗，返回 Promise<string|null>：确定返回输入内容，取消返回 null。
+         */
+        function openPromptModal(title, defaultValue = '', hint = '') {
+            return new Promise(resolve => {
+                const overlay = document.getElementById('inputModal');
+                const input = document.getElementById('inputModalInput');
+                const hintEl = document.getElementById('inputModalHint');
+
+                document.getElementById('inputModalTitle').textContent = title;
+                if (hint) {
+                    hintEl.textContent = hint;
+                    hintEl.style.display = '';
+                } else {
+                    hintEl.textContent = '';
+                    hintEl.style.display = 'none';
+                }
+
+                input.value = defaultValue;
+                __promptModalResolve = resolve;
+
+                overlay.style.display = 'flex';
+                setTimeout(() => { input.focus(); input.select(); }, 0);
+            });
+        }
+
+        /**
+         * 关闭输入弹窗，并用给定值 resolve 等待中的 Promise。
+         */
+        function finishPromptModal(value) {
+            const resolve = __promptModalResolve;
+            __promptModalResolve = null;
+            document.getElementById('inputModal').style.display = 'none';
+            if (resolve) resolve(value);
+        }
+
+        /**
+         * 取消输入弹窗（以 null resolve）。
+         */
+        function closePromptModal() { finishPromptModal(null); }
+
+        /**
+         * 确认输入弹窗（以输入框内容 resolve）。
+         */
+        function confirmPromptModal() {
+            finishPromptModal(document.getElementById('inputModalInput').value);
+        }
+
+        //#endregion
+
+        //#region 素材数据转换
+        //素材库数据转换
+        /**
+         * 素材库数据在完整色值与单字符简写之间互转：type=0 存储、type=1 读取。
+         */
+        function pixelAssetsLibConvert(data, type) {
+            if (!data) return;
+            let oData = JSON.parse(JSON.stringify(data))
+            const mapL2S = new Map(COLOR_DATA.map(({ value, short }) => [value, short]));
+            mapL2S.set(null, '0');//表示透明
+            const mapS2L = new Map(COLOR_DATA.map(({ short, value }) => [short, value]));
+            mapS2L.set('0', null);//表示透明
+            // color转简写，存储时使用（对每行再做 RLE 游程编码）
+            if (type === '0') {
+                oData.forEach(x => {
+                    for (let index = 0; index < x.matrix.length; index++) {
+                        x.matrix[index] = rleEncodeRow(x.matrix[index].map(z => mapL2S.get(z)).join(''));
+                    }
+                    x.preview = ''
+                })
+            }
+            // 简写转color，页面获取数据时使用（先解 RLE，再逐字符还原颜色）
+            else if (type === '1') {
+                oData.forEach(x => {
+                    for (let index = 0; index < x.matrix.length; index++) {
+                        x.matrix[index] = rleDecodeRow(x.matrix[index]).split('').map(z => mapS2L.get(z))
+                    }
+                    x.preview = generatePreviewDataURL(x.matrix)
+                })
+            }
+            return oData;
+        }
+
+        /**
+         * 对单行颜色字符串做游程编码（RLE）：连续相同颜色压成「base36 计数 + 颜色」两字符一组。
+         * 计数超过 35 时拆成多段；仅当编码后更短才加 '@' 前缀采用，否则原样返回以兼容旧数据。
+         * @param {string} row 由颜色简写字符组成的单行
+         * @returns {string} 编码后的行
+         */
+        function rleEncodeRow(row) {
+            if (!row || row.length < 2) return row;
+            let out = '';
+            let i = 0;
+            while (i < row.length) {
+                const ch = row[i];
+                let run = 1;
+                while (i + run < row.length && row[i + run] === ch) run++;
+                let left = run;
+                while (left > 0) {
+                    const seg = Math.min(left, 35);
+                    out += seg.toString(36) + ch;
+                    left -= seg;
+                }
+                i += run;
+            }
+            return out.length + 1 < row.length ? '@' + out : row;
+        }
+
+        /**
+         * 解码单行：以 '@' 开头按 RLE 还原，否则视为旧格式（或短行）原样返回。
+         * @param {string} enc 编码后的单行
+         * @returns {string} 还原后的颜色简写字符串
+         */
+        function rleDecodeRow(enc) {
+            if (!enc || enc[0] !== '@') return enc;
+            const body = enc.slice(1);
+            let out = '';
+            for (let i = 0; i + 1 < body.length; i += 2) {
+                out += body[i + 1].repeat(parseInt(body[i], 36));
+            }
+            return out;
+        }
+
+        //#endregion
+
+        //#region 图片网格叠加器（全屏叠加层）
+        /**
+         * 判断图片网格叠加器是否处于打开状态。
+         */
+        function isGridOverlayOpen() {
+            const overlay = document.getElementById('gridOverlay');
+            return !!overlay && overlay.classList.contains('is-open');
+        }
+
+        /**
+         * 打开叠加器，并通知其按当前窗口尺寸重新渲染。
+         */
+        function openGridOverlay() {
+            const overlay = document.getElementById('gridOverlay');
+            if (!overlay) return;
+            overlay.classList.add('is-open');
+            overlay.setAttribute('aria-hidden', 'false');
+            // 叠加层隐藏时尺寸为 0，重新显示后让网格叠加器按当前窗口重新适配
+            if (window.gridOverlayApi && window.gridOverlayApi.hasImage()) {
+                window.gridOverlayApi.requestRender();
+            }
+        }
+
+        /**
+         * 关闭图片网格叠加器。
+         */
+        function closeGridOverlay() {
+            const overlay = document.getElementById('gridOverlay');
+            if (!overlay) return;
+            overlay.classList.remove('is-open');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+
+        // 使用画板自身的导入解析逻辑（parseBoardText + initGrid），把叠加器提取的网格覆盖到画板
+        /**
+         * 把叠加器提取的网格通过画板导入逻辑覆盖到画板（含撤销记录）。
+         */
+        function applyGridToBoard(grid) {
+            if (!grid || !grid.length || !grid[0] || !grid[0].length) {
+                throw new Error('网格数据为空，无法应用到画板');
+            }
+            const { matrix } = parseBoardText(JSON.stringify(grid));
+            if (!matrix || !matrix.length || !matrix[0] || !matrix[0].length) {
+                throw new Error('网格数据解析失败，无法应用到画板');
+            }
+            const rows = matrix.length, cols = matrix[0].length;
+            pushUndo();
+            document.getElementById('inputCols').value = cols;
+            document.getElementById('inputRows').value = rows;
+            initGrid(cols, rows, matrix);
+            setDownloadBtnState(false);
+        }
+
+        //#endregion
+
+        //#region 初始化与快捷键
+        // === 快捷键 & 初始化 ===
+        /**
+         * 页面加载入口：初始化默认值、渲染界面、绑定快捷键与弹窗键盘事件、恢复素材库。
+         */
+        window.onload = () => {
+            document.getElementById('inputCols').value = DEFAULT_COLS;
+            document.getElementById('inputRows').value = DEFAULT_ROWS;
+            document.getElementById('inputCellSize').value = DEFAULT_CELL_SIZE;
+            document.getElementById('inputGameCellSize').value = DEFAULT_GAME_CELL_SIZE;
+            document.getElementById('inputCompress').value = 1;
+            renderPalette();
+            initEvents();
+            initViewEvents();
+            initGrid(DEFAULT_COLS, DEFAULT_ROWS);
+            onModeChange();
+            updateUndoButtons();
+            setDownloadBtnState(false);
+
+            // 加载素材库
+            try {
+                setTimeout(() => {
+                    const saved = localStorage.getItem('pixel_assets_lib');
+                    if (saved) {
+                        assetLibrary = pixelAssetsLibConvert(JSON.parse(saved), '1');
+                    }
+                    // 新增：加载分类列表
+                    const savedCats = localStorage.getItem('pixel_asset_categories');
+                    if (savedCats) {
+                        assetCategories = JSON.parse(savedCats);
+                    }
+                    renderCategories();
+                    renderAssetLibrary();
+                }, 0);
+            } catch (e) {
+                console.error("加载素材库失败", e);
+            }
+
+            const dlInput = document.getElementById('fileNameInput');
+            dlInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); confirmDownload(); }
+                else if (e.key === 'Escape') { e.preventDefault(); closeDownloadModal(); }
+            });
+
+            const promptInput = document.getElementById('inputModalInput');
+            promptInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); confirmPromptModal(); }
+                else if (e.key === 'Escape') { e.preventDefault(); closePromptModal(); }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (isGridOverlayOpen()) return;
+                if (isEditingDisabled) return;
+                const tag = (e.target.tagName || '').toUpperCase();
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) redo();
+                    else undo();
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                    e.preventDefault();
+                    redo();
+                }
+            });
+        };
+        //#endregion
+    </script>
+
+
+    <!-- ==================== 图片网格叠加器（全屏叠加层） ==================== -->
+    <div id="gridOverlay" aria-hidden="true">
+        <header class="topbar">
+            <button id="gridOverlayHideBtn" class="btn auto" type="button" title="隐藏网格叠加器，返回画板"
+                onclick="closeGridOverlay()">✕ 隐藏</button>
+            <h1>图片网格叠加器</h1>
+            <span id="info">未载入图片</span>
+        </header>
+        <main>
+            <div id="stage">
+                <canvas id="canvas"></canvas>
+
+                <div id="dropzone">
+                    <div class="dz-inner">
+                        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <circle cx="8.5" cy="8.5" r="1.6" />
+                            <path d="M21 15l-5-5L5 21" />
+                        </svg>
+                        <input type="file" id="gridFileInput" accept="image/*" hidden />
+                        <div class="dz-title">拖拽图片到此处</div>
+                        <button id="dzPick" class="btn primary auto">选择图片</button>
+                        <div class="hint">也可以按 Ctrl / ⌘ + V 粘贴图片</div>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="panel">
+                <div class="group">
+                    <div class="row">
+                        <label class="lbl" for="cellSize">网格大小（原图像素）</label>
+                        <span class="val" id="cellVal">16 px</span>
+                    </div>
+                    <input type="range" id="cellSize" min="1" max="50" value="16" />
+                </div>
+
+                <div class="group">
+                    <label class="check">
+                        <input type="checkbox" id="showGrid" checked /> 显示网格
+                    </label>
+                </div>
+                <div class="group">
+                    <div class="row">
+                        <span class="lbl">网格偏移（原图像素）</span>
+                        <button id="resetOffset" class="mini text" type="button">重置</button>
+                    </div>
+                    <div class="offset-row">
+                        <span class="axis">X</span>
+                        <button class="mini" type="button" data-dx="-1" title="左移 1 像素（按住 Shift 移动一个格子）">◀</button>
+                        <input type="number" id="offsetX" value="0" step="1" aria-label="水平偏移" />
+                        <button class="mini" type="button" data-dx="1" title="右移 1 像素（按住 Shift 移动一个格子）">▶</button>
+                    </div>
+                    <div class="offset-row">
+                        <span class="axis">Y</span>
+                        <button class="mini" type="button" data-dy="-1" title="上移 1 像素（按住 Shift 移动一个格子）">▲</button>
+                        <input type="number" id="offsetY" value="0" step="1" aria-label="垂直偏移" />
+                        <button class="mini" type="button" data-dy="1" title="下移 1 像素（按住 Shift 移动一个格子）">▼</button>
+                    </div>
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <label class="lbl" for="color">网格颜色</label>
+                        <span class="val" id="colorVal">#00E5FF</span>
+                    </div>
+                    <input type="color" id="color" value="#00e5ff" />
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <label class="lbl" for="alpha">不透明度</label>
+                        <span class="val" id="alphaVal">60%</span>
+                    </div>
+                    <input type="range" id="alpha" min="0" max="100" value="60" />
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <label class="lbl" for="lineWidth">线宽</label>
+                        <span class="val" id="lwVal">1 px</span>
+                    </div>
+                    <input type="range" id="lineWidth" min="0.5" max="4" step="0.5" value="1" />
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <label class="lbl" for="zoom">缩放</label>
+                        <span class="val" id="zoomVal">100%</span>
+                    </div>
+                    <input type="range" id="zoom" min="10" max="800" value="100" />
+                    <button id="fitBtn" class="btn" style="margin-top:10px;">适合窗口</button>
+                </div>
+
+                <div class="group">
+                    <p class="hint" id="exportMeta">载入图片后可应用</p>
+                    <div class="out-actions" id="outActions">
+                        <button id="saveCatBtn" class="btn" disabled>保存为素材</button>
+                        <button id="exportBtn" class="btn primary" disabled>应用到画板</button>
+                    </div>
+                </div>
+
+            </aside>
+
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /**
+             * 按 id 获取 DOM 元素的简写。
+             */
+            const $ = (id) => document.getElementById(id);
+
+            //#region ---------------- DOM ----------------
+            const stage = $('stage');
+            const canvas = $('canvas');
+            const ctx = canvas.getContext('2d');
+            const dropzone = $('dropzone');
+            const overlay = $('gridOverlay');
+
+            const els = {
+                dzPick: $('dzPick'),
+                fileInput: $('gridFileInput'),
+                info: $('info'),
+
+                cell: $('cellSize'),
+                cellVal: $('cellVal'),
+
+                offsetX: $('offsetX'),
+                offsetY: $('offsetY'),
+                resetOffset: $('resetOffset'),
+
+                color: $('color'),
+                colorVal: $('colorVal'),
+
+                alpha: $('alpha'),
+                alphaVal: $('alphaVal'),
+
+                lineWidth: $('lineWidth'),
+                lwVal: $('lwVal'),
+
+                zoom: $('zoom'),
+                zoomVal: $('zoomVal'),
+                fitBtn: $('fitBtn'),
+
+                exportMeta: $('exportMeta'),
+                exportBtn: $('exportBtn'),
+                saveCatBtn: $('saveCatBtn'),
+
+                showGrid: $('showGrid')
+            };
+
+            //#endregion
+            //#region ---------------- 状态 ----------------
+            const state = {
+                img: null,
+                zoom: 1,          // 相对「适合窗口」的缩放倍率
+                panX: 0,          // 平移偏移（CSS 像素）
+                panY: 0,
+                cell: 16,         // 网格尺寸（原图像素）
+                offsetX: 0,       // 网格水平偏移（原图像素，正 = 向右）
+                offsetY: 0,       // 网格垂直偏移（原图像素，正 = 向下）
+                color: '#00e5ff',
+                alpha: 0.6,
+                lineWidth: 1,
+                show: true
+            };
+
+            const MIN_ZOOM = 0.1;
+            const MAX_ZOOM = 8;
+            const MAX_TEX = 8192;              // 单方向最大画布像素
+            const MAX_EXPORT_PIXELS = 4e7;     // 导出时允许的最大图片像素数
+            const MAX_EXPORT_CELLS = 4e5;      // 导出时允许的最大格子数
+
+            //#endregion
+            //#region ---------------- 工具函数 ----------------
+            /**
+             * 把 #RRGGBB 颜色与透明度 a 转换成 rgba() 字符串。
+             */
+            function hexToRgba(hex, a) {
+                const n = parseInt(hex.slice(1), 16);
+                return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+            }
+
+            /**
+             * 把数值 v 限制在 [min, max] 区间内。
+             */
+            function clamp(v, min, max) {
+                return v < min ? min : (v > max ? max : v);
+            }
+
+            /**
+             * 把颜色输入规范化为小写 #rrggbb，非法输入返回 null。
+             */
+            function normalizeHex(v) {
+                v = String(v).trim().replace(/^#/, '');
+                if (/^[0-9a-f]{3}$/i.test(v)) {
+                    v = v[0] + v[0] + v[1] + v[1] + v[2] + v[2];
+                }
+                if (!/^[0-9a-f]{6}$/i.test(v)) return null;
+                return '#' + v.toLowerCase();
+            }
+
+            let pending = false;
+            /**
+             * 用 requestAnimationFrame 合并渲染请求，每帧最多渲染一次。
+             */
+            function scheduleRender() {
+                if (pending) return;
+                pending = true;
+                requestAnimationFrame(function () {
+                    pending = false;
+                    render();
+                });
+            }
+
+            //#endregion
+            //#region ---------------- 平移 ----------------
+            /**
+             * 把平移偏移 state.panX/panY 应用到画布的 CSS transform。
+             */
+            function applyPan() {
+                canvas.style.transform =
+                    'translate(-50%, -50%) translate(' + state.panX + 'px, ' + state.panY + 'px)';
+            }
+
+            //#endregion
+            //#region ---------------- 缩放（以指定锚点） ----------------
+            /**
+             * 以指定屏幕锚点为中心缩放画布，保持锚点处的图像内容位置不变。
+             */
+            function zoomTo(newZoom, anchorX, anchorY) {
+                newZoom = clamp(newZoom, MIN_ZOOM, MAX_ZOOM);
+                if (!isFinite(newZoom) || newZoom === state.zoom) return;
+
+                const r = newZoom / state.zoom;
+                const cx = stage.clientWidth / 2;
+                const cy = stage.clientHeight / 2;
+
+                // 保证锚点处的画面内容在缩放前后位置不变
+                state.panX = state.panX * r + (anchorX - cx) * (1 - r);
+                state.panY = state.panY * r + (anchorY - cy) * (1 - r);
+
+                state.zoom = newZoom;
+                scheduleRender();
+            }
+
+            //#endregion
+            //#region ---------------- 渲染 ----------------
+            /**
+             * 主渲染函数：按当前缩放绘制图片与网格，并更新信息栏。
+             */
+            function render() {
+                const img = state.img;
+                if (!img) return;
+
+                const dpr = window.devicePixelRatio || 1;
+
+                // 适合窗口时四周留 24px 空隙
+                const availW = Math.max(40, stage.clientWidth - 48);
+                const availH = Math.max(40, stage.clientHeight - 48);
+
+                const fit = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+                const scale = fit * state.zoom;
+
+                const W = Math.max(1, img.naturalWidth * scale);
+                const H = Math.max(1, img.naturalHeight * scale);
+
+                // 超大画布时降低实际像素密度，避免超出浏览器 canvas 尺寸上限
+                const effDpr = Math.min(dpr, MAX_TEX / Math.max(W, H));
+
+                canvas.style.width = W + 'px';
+                canvas.style.height = H + 'px';
+                canvas.width = Math.max(1, Math.round(W * effDpr));
+                canvas.height = Math.max(1, Math.round(H * effDpr));
+
+                ctx.setTransform(effDpr, 0, 0, effDpr, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+
+                ctx.imageSmoothingEnabled = false;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, W, H);
+
+                if (state.show) drawGrid(ctx, W, H, scale);
+
+                applyPan();
+
+                els.info.textContent =
+                    img.naturalWidth + ' × ' + img.naturalHeight + ' px　|　显示 ' +
+                    Math.round(W) + ' × ' + Math.round(H) + '　|　缩放 ' +
+                    Math.round(scale * 100) + '%';
+            }
+
+            /**
+             * 在画布上按间距与偏移绘制网格线，并给被移出网格的区域加暗色遮罩。
+             */
+            function drawGrid(g, W, H, scale) {
+                // 网格间距 = N 个原图像素 × 当前缩放
+                const spacing = state.cell * scale;
+                if (!isFinite(spacing) || spacing < 2) return;
+
+                // 偏移后的网格线位置（屏幕像素）：x = offX + k * spacing
+                const offX = state.offsetX * scale;
+                const offY = state.offsetY * scale;
+
+                const kMinX = Math.ceil(-offX / spacing);
+                const kMaxX = Math.floor((W - offX) / spacing);
+                const kMinY = Math.ceil(-offY / spacing);
+                const kMaxY = Math.floor((H - offY) / spacing);
+
+                if (kMaxX - kMinX > 5000 || kMaxY - kMinY > 5000) return;
+
+                g.save();
+                g.strokeStyle = hexToRgba(state.color, state.alpha);
+                g.lineWidth = state.lineWidth;
+                g.beginPath();
+
+                for (let k = kMinX; k <= kMaxX; k++) {
+                    const x = Math.round(offX + k * spacing) + 0.5;
+                    g.moveTo(x, 0);
+                    g.lineTo(x, H);
+                }
+                for (let k = kMinY; k <= kMaxY; k++) {
+                    const y = Math.round(offY + k * spacing) + 0.5;
+                    g.moveTo(0, y);
+                    g.lineTo(W, y);
+                }
+                g.stroke();
+
+                // 被移出网格的图像区域加暗，直观显示哪些像素不参与导出
+                if (state.offsetX > 0 || state.offsetY > 0) {
+                    g.fillStyle = 'rgba(0, 0, 0, 0.45)';
+                    if (state.offsetX > 0) {
+                        g.fillRect(0, 0, Math.min(W, offX), H);
+                    }
+                    if (state.offsetY > 0) {
+                        g.fillRect(0, 0, W, Math.min(H, offY));
+                    }
+                }
+
+                g.restore();
+            }
+
+            //#endregion
+            //#region ---------------- 颜色 ----------------
+            /**
+             * 校验并设置网格线颜色，同步到颜色输入框与显示文本。
+             */
+            function setColor(hex, syncText) {
+                const norm = normalizeHex(hex);
+                if (!norm) return false;
+
+                state.color = norm;
+                els.color.value = norm;
+                els.colorVal.textContent = norm.toUpperCase();
+
+                scheduleRender();
+                return true;
+            }
+
+            //#endregion
+            //#region ---------------- 网格尺寸计算（含偏移） ----------------
+            /**
+             * 按当前格子大小与偏移计算可导出的网格行列范围。
+             */
+            function getGridDimensions() {
+                const img = state.img;
+                if (!img) return { cols: 0, rows: 0, cStart: 0, cEnd: -1, rStart: 0, rEnd: -1 };
+
+                const cell = Math.max(1, Math.round(state.cell));
+                const offX = Math.round(state.offsetX);
+                const offY = Math.round(state.offsetY);
+                const W = img.naturalWidth;
+                const H = img.naturalHeight;
+
+                // 第 c 列格子覆盖 x ∈ [offX + c*cell, offX + (c+1)*cell)
+                // 起始列：正偏移时从 0 开始（左侧像素被移出网格）；
+                //         负偏移时跳过完全在图像左侧的空格子。
+                const cStart = offX > 0 ? 0 : Math.floor(-offX / cell);
+                const cEnd = W - offX > 0 ? Math.ceil((W - offX) / cell) - 1 : cStart - 1;
+
+                const rStart = offY > 0 ? 0 : Math.floor(-offY / cell);
+                const rEnd = H - offY > 0 ? Math.ceil((H - offY) / cell) - 1 : rStart - 1;
+
+                return {
+                    cols: Math.max(0, cEnd - cStart + 1),
+                    rows: Math.max(0, rEnd - rStart + 1),
+                    cStart, cEnd, rStart, rEnd
+                };
+            }
+
+            /**
+             * 更新导出信息文案，并根据格子/像素数量启用或禁用导出按钮。
+             */
+            function updateExportMeta() {
+                if (!state.img) {
+                    els.exportMeta.textContent = '载入图片后可应用';
+                    els.exportMeta.classList.remove('warn');
+                    els.exportBtn.disabled = true;
+                    return;
+                }
+
+                const d = getGridDimensions();
+
+                if (d.cols <= 0 || d.rows <= 0) {
+                    els.exportMeta.textContent = '偏移后没有可导出的格子';
+                    els.exportMeta.classList.add('warn');
+                    els.exportBtn.disabled = true;
+                    return;
+                }
+
+                const total = d.cols * d.rows;
+                els.exportMeta.textContent = d.cols + ' 列 × ' + d.rows + ' 行 = ' + total + ' 个格子';
+
+                const tooManyCells = total > MAX_EXPORT_CELLS;
+                const tooManyPixels =
+                    state.img.naturalWidth * state.img.naturalHeight > MAX_EXPORT_PIXELS;
+
+                if (tooManyCells || tooManyPixels) {
+                    els.exportMeta.textContent += tooManyCells
+                        ? '（格子过多，请调大网格）'
+                        : '（图片像素过多）';
+                    els.exportMeta.classList.add('warn');
+                    els.exportBtn.disabled = true;
+                    els.saveCatBtn.disabled = true;
+                } else {
+                    els.exportMeta.classList.remove('warn');
+                    els.exportBtn.disabled = false;
+                    els.saveCatBtn.disabled = false;
+                }
+            }
+
+            //#endregion
+            //#region ---------------- 核心：计算每个格子的众数颜色（按偏移后的格子） ----------------
+            /**
+             * 逐格统计原图像素的众数颜色，生成用于应用的颜色矩阵。
+             */
+            function computeGridColors() {
+                const img = state.img;
+                const cell = Math.max(1, Math.round(state.cell));
+                const offX = Math.round(state.offsetX);
+                const offY = Math.round(state.offsetY);
+
+                const W = img.naturalWidth;
+                const H = img.naturalHeight;
+                const d = getGridDimensions();
+
+                if (d.cols <= 0 || d.rows <= 0) {
+                    throw new Error('偏移后没有可导出的格子。');
+                }
+
+                // 1) 把原图画到离屏 canvas，取原始像素
+                const oc = document.createElement('canvas');
+                oc.width = W;
+                oc.height = H;
+                const octx = oc.getContext('2d', { willReadFrequently: true });
+                octx.drawImage(img, 0, 0);
+
+                let data;
+                try {
+                    data = octx.getImageData(0, 0, W, H).data;
+                } catch (err) {
+                    throw new Error('无法读取图片像素（可能受跨域限制）。');
+                }
+
+                // 2) 逐格统计：收集 → 排序 → 找最长连续段 = 众数
+                const keys = new Uint32Array(cell * cell);
+                const result = new Array(d.rows);
+
+                for (let r = 0; r < d.rows; r++) {
+                    const k = d.rStart + r;
+                    const cy0 = offY + k * cell;
+                    const cy1 = cy0 + cell;
+                    const y0 = Math.max(0, cy0);
+                    const y1 = Math.min(H, cy1);
+                    const rowArr = new Array(d.cols);
+
+                    for (let ci = 0; ci < d.cols; ci++) {
+                        const c = d.cStart + ci;
+                        const cx0 = offX + c * cell;
+                        const cx1 = cx0 + cell;
+                        const x0 = Math.max(0, cx0);
+                        const x1 = Math.min(W, cx1);
+
+                        if (x0 >= x1 || y0 >= y1) {
+                            rowArr[ci] = 'transparent';   // 格子完全在图像外
+                            continue;
+                        }
+
+                        let n = 0;
+                        for (let y = y0; y < y1; y++) {
+                            let idx = (y * W + x0) * 4;
+                            for (let x = x0; x < x1; x++) {
+                                // 跳过完全 / 几乎透明的像素
+                                if (data[idx + 3] > 8) {
+                                    keys[n++] = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
+                                }
+                                idx += 4;
+                            }
+                        }
+
+                        if (n === 0) {
+                            rowArr[ci] = null;   // 整格透明
+                            continue;
+                        }
+
+                        const view = keys.subarray(0, n);
+                        view.sort();             // TypedArray 原生数值排序
+
+                        let bestKey = -1;
+                        let bestCount = 0;
+                        let i = 0;
+                        while (i < n) {
+                            const kk = view[i];
+                            let j = i + 1;
+                            while (j < n && view[j] === kk) j++;
+                            const cnt = j - i;
+                            if (cnt > bestCount) {
+                                bestCount = cnt;
+                                bestKey = kk;
+                            }
+                            i = j;
+                        }
+
+                        rowArr[ci] = '#' + bestKey.toString(16).padStart(6, '0').toUpperCase();
+                    }
+
+                    result[r] = rowArr;
+                }
+
+                return result;
+            }
+
+            //#endregion
+            //#region ---------------- 应用流程 ----------------
+
+            /**
+             * 计算网格后应用到画板或存为素材（依据触发按钮的 id 区分）。
+             */
+            function runExport(e) {
+                if (!state.img) return;
+
+                els.exportBtn.disabled = true;
+                els.saveCatBtn.disabled = true;
+                els.exportBtn.textContent = '计算中…';
+
+                // 让浏览器先刷新按钮状态，再执行同步计算
+                requestAnimationFrame(function () {
+                    setTimeout(function () {
+                        try {
+                            const grid = computeGridColors();
+                            const meta = grid.length + ' 行 × ' + (grid[0] ? grid[0].length : 0) + ' 列';
+
+                            if (e.target.id == 'exportBtn') {
+                                if (!window.applyGridToBoard) throw new Error('画板未就绪，无法应用。');
+                                // 直接使用画板页面的导入逻辑覆盖到画板，不再下载文件
+                                window.applyGridToBoard(grid);
+                                els.exportMeta.textContent = '已应用到画板：' + meta;
+                                els.exportMeta.classList.remove('warn');
+                                // 隐藏网格叠加器并提示
+                                if (window.closeGridOverlay) window.closeGridOverlay();
+                                if (window.showToast) window.showToast('✅ 已应用到画板', 'success');
+                            } else if (e.target.id == 'saveCatBtn') {
+                                saveCat(grid);
+                                if (window.closeGridOverlay) window.closeGridOverlay();
+                            }
+                        } catch (err) {
+                            alert(err.message || '应用失败，请重试。');
+                        } finally {
+                            els.exportBtn.disabled = false;
+                            els.exportBtn.textContent = '应用到画板';
+                            els.saveCatBtn.disabled = false;
+                        }
+                    }, 0);
+                });
+            }
+
+            /**
+             * 把提取出的网格保存为素材，可指定名称与分类。
+             * 保存前复用画板的导入解析逻辑做颜色映射：原始色 → 调色板最近色，透明格 → null，
+             * 与「应用到画板」保持同一口径，避免素材库里存成图片原始颜色。
+             */
+            async function saveCat(data) {
+                const defaultName = `素材_${new Date().toLocaleTimeString().replace(/:/g, '')}`;
+                const name = await openPromptModal('💾 存为素材', defaultName, '请输入素材名称：');
+                if (!name) return;
+                let category = '';
+                if (activeCategory && activeCategory != '全部' && activeCategory != '未分类') {
+                    category = activeCategory;
+                }
+                // 颜色映射：走公共解析函数，行为与 applyGridToBoard 一致；异常时退回原始网格
+                let mapped = data;
+                try {
+                    mapped = parseBoardText(JSON.stringify(data)).matrix || data;
+                } catch (err) {
+                    console.error('保存素材时颜色映射失败，改用原始颜色', err);
+                }
+                const asset = {
+                    name: name,
+                    matrix: mapped,
+                    preview: generatePreviewDataURL(mapped),
+                    category: category
+                };
+                assetLibrary.push(asset);
+                saveLibrary();
+                renderCategories();
+                renderAssetLibrary();
+                showToast('✅ 已保存到素材库', 'success');
+            }
+
+            //#endregion
+            //#region ---------------- 载入图片 ----------------
+            /**
+             * 载入图片文件，重置视图状态并渲染。
+             */
+            function loadFile(file) {
+                if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+
+                img.onload = function () {
+                    URL.revokeObjectURL(url);
+
+                    state.img = img;
+                    state.zoom = 1;
+                    state.panX = 0;
+                    state.panY = 0;
+                    state.offsetX = 0;
+                    state.offsetY = 0;
+
+                    els.zoom.value = 100;
+                    els.zoomVal.textContent = '100%';
+                    els.offsetX.value = 0;
+                    els.offsetY.value = 0;
+
+                    overlay.classList.add('has-image');
+                    dropzone.classList.add('hidden');
+
+                    updateExportMeta();
+                    render();
+                };
+
+                img.onerror = function () {
+                    URL.revokeObjectURL(url);
+                    alert('图片加载失败，请换一张试试。');
+                };
+
+                img.src = url;
+            }
+
+            //#endregion
+            //#region ---------------- 事件：上传 ----------------
+            els.dzPick.addEventListener('click', function (e) {
+                e.stopPropagation();
+                els.fileInput.click();
+            });
+            dropzone.addEventListener('click', function () { els.fileInput.click(); });
+
+            els.fileInput.addEventListener('change', function (e) {
+                const f = e.target.files && e.target.files[0];
+                if (f) loadFile(f);
+                e.target.value = '';
+            });
+
+            //#endregion
+            //#region ---------------- 事件：拖拽上传 ----------------
+            let dragDepth = 0;
+
+            stage.addEventListener('dragenter', function (e) {
+                e.preventDefault();
+                dragDepth++;
+                stage.classList.add('dragover');
+            });
+            stage.addEventListener('dragover', function (e) {
+                e.preventDefault();
+            });
+            stage.addEventListener('dragleave', function () {
+                dragDepth--;
+                if (dragDepth <= 0) {
+                    dragDepth = 0;
+                    stage.classList.remove('dragover');
+                }
+            });
+            stage.addEventListener('drop', function (e) {
+                e.preventDefault();
+                dragDepth = 0;
+                stage.classList.remove('dragover');
+                const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (f) loadFile(f);
+            });
+
+            //#endregion
+            //#region ---------------- 事件：粘贴 ----------------
+            window.addEventListener('paste', function (e) {
+                if (!overlay.classList.contains('is-open')) return;
+                const items = e.clipboardData && e.clipboardData.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type && items[i].type.indexOf('image') === 0) {
+                        const f = items[i].getAsFile();
+                        if (f) { loadFile(f); break; }
+                    }
+                }
+            });
+
+            //#endregion
+            //#region ---------------- 事件：按住拖拽平移 ----------------
+            let drag = null;
+
+            stage.addEventListener('pointerdown', function (e) {
+                if (!state.img) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+                e.preventDefault();
+
+                drag = {
+                    id: e.pointerId,
+                    sx: e.clientX,
+                    sy: e.clientY,
+                    px: state.panX,
+                    py: state.panY
+                };
+
+                stage.classList.add('panning');
+                try { stage.setPointerCapture(e.pointerId); } catch (_) { }
+            });
+
+            stage.addEventListener('pointermove', function (e) {
+                if (!drag || e.pointerId !== drag.id) return;
+
+                state.panX = drag.px + (e.clientX - drag.sx);
+                state.panY = drag.py + (e.clientY - drag.sy);
+                applyPan();
+            });
+
+            /**
+             * 结束画布的拖拽平移，清理拖拽状态与样式。
+             */
+            function endDrag(e) {
+                if (!drag || e.pointerId !== drag.id) return;
+                drag = null;
+                stage.classList.remove('panning');
+            }
+            stage.addEventListener('pointerup', endDrag);
+            stage.addEventListener('pointercancel', endDrag);
+
+            //#endregion
+            //#region ---------------- 事件：滚轮缩放（以光标为锚点） ----------------
+            stage.addEventListener('wheel', function (e) {
+                if (!state.img) return;
+                e.preventDefault();
+
+                const rect = stage.getBoundingClientRect();
+                const ax = e.clientX - rect.left;
+                const ay = e.clientY - rect.top;
+
+                const factor = Math.exp(-e.deltaY * 0.0015);
+                const z = clamp(state.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+
+                zoomTo(z, ax, ay);
+
+                els.zoom.value = Math.round(z * 100);
+                els.zoomVal.textContent = Math.round(z * 100) + '%';
+            }, { passive: false });
+
+            //#endregion
+            //#region ---------------- 事件：偏移 ----------------
+            /**
+             * 网格偏移变化后刷新导出信息并请求重绘。
+             */
+            function applyOffsetChange() {
+                updateExportMeta();
+                scheduleRender();
+            }
+
+            /**
+             * 设置网格偏移（X/Y），同步输入框并刷新。
+             */
+            function setOffset(x, y) {
+                state.offsetX = Math.round(x) || 0;
+                state.offsetY = Math.round(y) || 0;
+                els.offsetX.value = state.offsetX;
+                els.offsetY.value = state.offsetY;
+                applyOffsetChange();
+            }
+
+            els.offsetX.addEventListener('input', function () {
+                const v = parseInt(els.offsetX.value, 10);
+                if (!isNaN(v)) {
+                    state.offsetX = v;
+                    applyOffsetChange();
+                }
+            });
+
+            els.offsetY.addEventListener('input', function () {
+                const v = parseInt(els.offsetY.value, 10);
+                if (!isNaN(v)) {
+                    state.offsetY = v;
+                    applyOffsetChange();
+                }
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-dx]'), function (btn) {
+                btn.addEventListener('click', function (e) {
+                    const step = e.shiftKey ? Math.max(1, Math.round(state.cell)) : 1;
+                    setOffset(state.offsetX + (+btn.dataset.dx) * step, state.offsetY);
+                });
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-dy]'), function (btn) {
+                btn.addEventListener('click', function (e) {
+                    const step = e.shiftKey ? Math.max(1, Math.round(state.cell)) : 1;
+                    setOffset(state.offsetX, state.offsetY + (+btn.dataset.dy) * step);
+                });
+            });
+
+            els.resetOffset.addEventListener('click', function () {
+                setOffset(0, 0);
+            });
+
+            //#endregion
+            //#region ---------------- 事件：参数 ----------------
+            els.cell.addEventListener('input', function () {
+                state.cell = +els.cell.value;
+                els.cellVal.textContent = state.cell + ' px';
+                applyOffsetChange();
+            });
+
+            els.color.addEventListener('input', function () {
+                setColor(els.color.value, true);
+            });
+
+            els.alpha.addEventListener('input', function () {
+                state.alpha = +els.alpha.value / 100;
+                els.alphaVal.textContent = els.alpha.value + '%';
+                scheduleRender();
+            });
+
+            els.lineWidth.addEventListener('input', function () {
+                state.lineWidth = +els.lineWidth.value;
+                els.lwVal.textContent = state.lineWidth + ' px';
+                scheduleRender();
+            });
+
+            els.zoom.addEventListener('input', function () {
+                const z = +els.zoom.value / 100;
+                els.zoomVal.textContent = els.zoom.value + '%';
+                zoomTo(z, stage.clientWidth / 2, stage.clientHeight / 2);
+            });
+
+            els.fitBtn.addEventListener('click', function () {
+                state.zoom = 1;
+                state.panX = 0;
+                state.panY = 0;
+                els.zoom.value = 100;
+                els.zoomVal.textContent = '100%';
+                scheduleRender();
+            });
+
+            els.exportBtn.addEventListener('click', e => { runExport(e) });
+            els.saveCatBtn.addEventListener('click', e => { runExport(e) });
+
+            els.showGrid.addEventListener('change', function () {
+                state.show = els.showGrid.checked;
+                scheduleRender();
+            });
+
+            //#endregion
+            //#region ---------------- 窗口尺寸变化 ----------------
+            window.addEventListener('resize', scheduleRender);
+
+            //#endregion
+            //#region ---------------- 暴露给画板页面 ----------------
+            window.gridOverlayApi = {
+                requestRender: scheduleRender,
+                hasImage: function () { return !!state.img; }
+            };
+
+            //#endregion
+        })();
+    </script>
+
+</body>
+
+</html>
