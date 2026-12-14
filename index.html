@@ -1322,8 +1322,12 @@
         <div class="sidebar">
             <div class="sidebar-title">
                 <span>📦 素材库</span>
-                <button class="btn btn-small" onclick="document.getElementById('assetFileInput').click()" title="导入素材"
-                    style="padding: 2px 8px;">➕</button>
+                <span style="display:flex; gap:4px;">
+                    <button class="btn btn-small" onclick="exportLibrary()" title="导出整个素材库为 JSON"
+                        style="padding: 2px 8px;">💾</button>
+                    <button class="btn btn-small" onclick="document.getElementById('assetFileInput').click()" title="导入素材 / 素材库"
+                        style="padding: 2px 8px;">➕</button>
+                </span>
             </div>
 
             <!-- 分类筛选栏 -->
@@ -1455,10 +1459,15 @@
         let currentMatrix = [];
         let currentColor = COLOR_DATA[0].value;
         let isDrawing = false;
+        // 画笔上一次落点坐标，用于快速拖动时插值补齐被跳过的格子
+        let lastPaintR = -1;
+        let lastPaintC = -1;
         let currentMode = 'brush';
         let currentCellSize = DEFAULT_CELL_SIZE;
         let currentBase64 = '';
         let isEditingDisabled = false;
+        // 当前后台优化的取消引用（供"取消"按钮中断优化）
+        let activeOptimizeCancel = null;
 
         // 右键菜单状态
         let ctxRow = -1;
@@ -1468,7 +1477,10 @@
         let assetLibrary = [];
         let draggingAsset = null;
         let activeCategory = '全部'; // 当前选中的分类，默认全部
-        let assetCategories = ['全部', '未分类']; // 新增：独立维护分类列表
+        let assetCategories = ['全部', '未分类']; // 分类列表，与素材共用一个存储键
+        // 素材库统一存储键：一个 JSON 对象同时容纳 categories 与 assets（RLE 压缩、无预览）
+        const LIB_STORAGE_KEY = 'pixel_assets_lib';
+        const LEGACY_CAT_KEY = 'pixel_asset_categories'; // 旧版分类键，仅用于迁移兼容
 
         const gridEl = document.getElementById('grid');
         const paletteEl = document.getElementById('palette');
@@ -2256,6 +2268,14 @@
 
                 const r = parseInt(target.dataset.r);
                 const c = parseInt(target.dataset.c);
+
+                // Alt + 左键：吸管取色，读取该格颜色作为当前色，不修改画板、不产生撤销记录
+                if (e.altKey) {
+                    pickColorFromCell(r, c);
+                    isDrawing = false;
+                    return;
+                }
+
                 pushUndo();
                 if (currentMode === 'fill') {
                     floodFill(r, c);
@@ -2266,20 +2286,19 @@
                 } else {
                     paintCell(target);
                     isDrawing = true;
+                    lastPaintR = r;
+                    lastPaintC = c;
                 }
                 setDownloadBtnState(false);
             });
 
-            gridEl.addEventListener('mouseover', (e) => {
-                if (panDragging) return; // 平移拖动中不触发绘制
-                if (isEditingDisabled || currentMode !== 'brush') return;
-                if (!isDrawing || e.buttons !== 1) return;
-                const target = e.target.closest('.cell');
-                if (!target) return;
-                paintCell(target);
-            });
+            // 绘制改由 mousemove 按坐标插值完成（见下方），不再用 mouseover，避免快速拖动漏格。
 
-            document.addEventListener('mouseup', () => isDrawing = false);
+            document.addEventListener('mouseup', () => {
+                isDrawing = false;
+                lastPaintR = -1;
+                lastPaintC = -1;
+            });
 
             gridEl.addEventListener('contextmenu', handleContextMenu);
             document.addEventListener('click', (e) => {
@@ -2293,16 +2312,28 @@
             let tipFrame = 0, tipX = 0, tipY = 0, tipHTML = '';
 
             gridEl.addEventListener('mousemove', (e) => {
-                if (panDragging || isEditingDisabled || isDrawing) { tooltipEl.style.display = 'none'; return; }
+                if (panDragging || isEditingDisabled) { tooltipEl.style.display = 'none'; return; }
 
                 const target = e.target.closest('.cell');
                 if (!target) { tooltipEl.style.display = 'none'; return; }
 
+                const r = parseInt(target.dataset.r);
+                const c = parseInt(target.dataset.c);
+
+                // 画笔拖动：从上一次落点到当前格做直线插值，补齐快速移动时被跳过的格子
+                if (isDrawing && currentMode === 'brush' && e.buttons === 1) {
+                    if (lastPaintR >= 0 && lastPaintC >= 0) {
+                        paintLine(lastPaintR, lastPaintC, r, c);
+                    }
+                    lastPaintR = r;
+                    lastPaintC = c;
+                    tooltipEl.style.display = 'none';
+                    return;
+                }
+
                 tipX = e.clientX;
                 tipY = e.clientY;
 
-                const r = parseInt(target.dataset.r);
-                const c = parseInt(target.dataset.c);
                 const color = currentMatrix[r][c];
 
                 let swatchClass, swatchStyle, label;
@@ -2352,6 +2383,37 @@
                 currentMatrix[r][c] = currentColor.toUpperCase();
                 cell.style.backgroundColor = currentColor;
             }
+        }
+
+        /**
+         * 用 Bresenham 直线算法，从 (r0,c0) 到 (r1,c1) 逐格上色，
+         * 补齐鼠标快速移动时被浏览器跳过的格子，避免线条断裂。
+         */
+        function paintLine(r0, c0, r1, c1) {
+            let x0 = c0, y0 = r0;
+            const x1 = c1, y1 = r1;
+            const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+            const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+            let err = dx - dy;
+            while (true) {
+                const cell = gridEl.children[y0 * currentGridCols + x0];
+                if (cell) paintCell(cell);
+                if (x0 === x1 && y0 === y1) break;
+                const e2 = 2 * err;
+                if (e2 > -dy) { err -= dy; x0 += sx; }
+                if (e2 < dx) { err += dx; y0 += sy; }
+            }
+        }
+
+        /**
+         * 吸管取色：读取 (r,c) 格当前颜色并设为画笔色，同步刷新调色板高亮。
+         * 空格（透明）则切换到橡皮擦。
+         */
+        function pickColorFromCell(r, c) {
+            const color = currentMatrix[r][c];
+            currentColor = color ? color.toUpperCase() : 'transparent';
+            renderPalette();
+            showToast(color ? `🎯 已吸取颜色 ${currentColor}` : '🎯 已吸取：透明（橡皮擦）', 'info');
         }
 
         /**
@@ -2512,6 +2574,7 @@
          * 按指定倍数对画板降采样压缩，每个块取出现次数最多的颜色。
          */
         function compressGrid() {
+            if (isEditingDisabled || activeOptimizeCancel) return; // 优化锁定期间禁止改画板
             let cols = currentGridCols;
             let rows = currentGridRows;
             let matrix = currentMatrix;
@@ -3103,18 +3166,33 @@
 
         //保存素材
         /**
-         * 把当前素材库序列化后保存到 localStorage。
+         * 把分类列表与素材库打包到同一个 localStorage 键。
+         * 捕获配额异常，失败时回滚内存改动并提示，避免"以为存上了其实没存"。
+         * @returns {boolean} 是否保存成功
          */
         function saveLibrary() {
-            localStorage.setItem('pixel_assets_lib', JSON.stringify(pixelAssetsLibConvert(assetLibrary, '0')));
+            const payload = {
+                version: 1,
+                categories: assetCategories,
+                assets: pixelAssetsLibConvert(assetLibrary, '0')
+            };
+            try {
+                localStorage.setItem(LIB_STORAGE_KEY, JSON.stringify(payload));
+                return true;
+            } catch (e) {
+                console.error('保存素材库失败', e);
+                showToast('⚠ 本地存储空间不足，保存失败！建议删除部分素材或导出备份后清理。', 'warn');
+                return false;
+            }
         }
 
-        // 新增：保存分类列表
+        // 分类与素材共用一个键，改动分类后同样走 saveLibrary 统一落盘
         /**
-         * 把分类列表保存到 localStorage。
+         * 保存分类列表（与素材共用同一个键）。
+         * @returns {boolean} 是否保存成功
          */
         function saveCategories() {
-            localStorage.setItem('pixel_asset_categories', JSON.stringify(assetCategories));
+            return saveLibrary();
         }
 
         /**
@@ -3141,7 +3219,10 @@
                 category: category
             };
             assetLibrary.push(asset);
-            saveLibrary();
+            if (!saveLibrary()) {
+                assetLibrary.pop(); // 回滚
+                return;
+            }
             renderCategories();
             renderAssetLibrary();
             showToast('✅ 已保存到素材库', 'success');
@@ -3149,7 +3230,61 @@
 
         //导入素材
         /**
-         * 读取文件解析为矩阵，并作为素材导入素材库。
+         * 判断导入的 JSON 是否为"完整素材库"导出格式。
+         * 依据：顶层含 assets 数组，且每项含 matrix 数组。
+         */
+        function looksLikeLibrary(data) {
+            return data && typeof data === 'object' && !Array.isArray(data)
+                && Array.isArray(data.assets)
+                && data.assets.every(a => a && Array.isArray(a.matrix));
+        }
+
+        /**
+         * 合并一个完整素材库到当前库：
+         * - 素材：颜色矩阵相同则跳过，否则新增
+         * - 分类：已存在则保留，否则追加
+         */
+        function mergeLibrary(data) {
+            let added = 0, skipped = 0;
+            data.assets.forEach(a => {
+                const matrix = a.matrix;
+                if (!Array.isArray(matrix) || matrix.length === 0) return;
+                if (assetLibrary.some(existing => isMatrixEqual(existing.matrix, matrix))) {
+                    skipped++;
+                    return;
+                }
+                assetLibrary.push({
+                    name: a.name || '未命名素材',
+                    matrix: matrix,
+                    preview: generatePreviewDataURL(matrix),
+                    category: a.category || ''
+                });
+                added++;
+            });
+
+            let catsAdded = 0;
+            if (Array.isArray(data.categories)) {
+                data.categories.forEach(cat => {
+                    if (typeof cat === 'string' && cat && !assetCategories.includes(cat)) {
+                        assetCategories.push(cat);
+                        catsAdded++;
+                    }
+                });
+            }
+
+            if (!saveLibrary()) {
+                // 保存失败：回滚本次内存改动，保持与磁盘一致
+                assetLibrary.splice(assetLibrary.length - added, added);
+                assetCategories.splice(assetCategories.length - catsAdded, catsAdded);
+                return;
+            }
+            renderCategories();
+            renderAssetLibrary();
+            showToast(`✅ 素材库已合并：新增 ${added} 个素材，跳过 ${skipped} 个重复，新增 ${catsAdded} 个分类`, 'success');
+        }
+
+        /**
+         * 读取文件：自动识别"单个素材"或"整个素材库"并分别处理。
          */
         function importAssetFile(event) {
             const file = event.target.files[0];
@@ -3157,10 +3292,20 @@
             const reader = new FileReader();
             reader.onload = async function (e) {
                 try {
-                    const content = e.target.result.trim();
-                    // 调用公共函数
-                    const { matrix } = parseBoardText(content);
+                    const content = String(e.target.result).trim();
 
+                    // 先尝试按 JSON 解析，判断是否为整库导出格式
+                    let parsed = null;
+                    if (content.startsWith('{') || content.startsWith('[')) {
+                        try { parsed = JSON.parse(content.replace(/'/g, '"')); } catch (_) { parsed = null; }
+                    }
+                    if (looksLikeLibrary(parsed)) {
+                        mergeLibrary(parsed);
+                        return;
+                    }
+
+                    // 单个素材：走原有解析流程
+                    const { matrix } = parseBoardText(content);
                     const trimmed = trimMatrix(matrix);
                     if (trimmed.length === 0) {
                         showToast('⚠ 导入的文件没有有效图形', 'warn');
@@ -3174,19 +3319,54 @@
                         name: name,
                         matrix: trimmed,
                         preview: generatePreviewDataURL(trimmed),
-                        category: activeCategory
+                        category: activeCategory && activeCategory !== '全部' && activeCategory !== '未分类' ? activeCategory : ''
                     };
                     assetLibrary.push(asset);
-                    saveLibrary();
+                    if (!saveLibrary()) {
+                        assetLibrary.pop(); // 回滚
+                        return;
+                    }
                     renderCategories();
                     renderAssetLibrary();
                     showToast('✅ 素材已导入库中', 'success');
                 } catch (err) {
                     alert(err.message);
+                } finally {
+                    event.target.value = '';
                 }
-                event.target.value = '';
             };
             reader.readAsText(file);
+        }
+
+        /**
+         * 把整个素材库（分类 + 素材，矩阵用完整色值）导出为 JSON 文件。
+         */
+        function exportLibrary() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+            const payload = {
+                type: 'zxsj_asset_library',
+                version: 1,
+                exportedAt: d.toISOString(),
+                categories: assetCategories.slice(),
+                assets: assetLibrary.map(a => ({
+                    name: a.name,
+                    category: a.category || '',
+                    matrix: a.matrix.map(row => row.slice())
+                }))
+            };
+            const json = JSON.stringify(payload, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pixel_library_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`✅ 已导出素材库：${assetLibrary.length} 个素材、${assetCategories.length} 个分类`, 'success');
         }
         //#endregion
 
@@ -3663,11 +3843,14 @@
             const btn = document.getElementById('generateBtn');
             if (btn.disabled) return;
             btn.disabled = true;
+            // 后台优化期间锁定画板，避免用户边优化边改画导致配置与屏幕不一致
+            setGridEditable(false);
 
             try {
                 let cols = currentGridCols;
                 let rows = currentGridRows;
-                let matrix = currentMatrix;
+                // 用快照而非引用：即使画板被改动，本次生成也基于稳定的矩阵
+                let matrix = currentMatrix.map(row => row.slice());
 
                 let gameCellSize = parseFloat(document.getElementById('inputGameCellSize').value);
                 if (isNaN(gameCellSize) || gameCellSize <= 0) gameCellSize = DEFAULT_GAME_CELL_SIZE;
@@ -3698,6 +3881,7 @@
 
                 // === 后台继续优化：当前最优解实时写回"图块"数字 ===
                 const cancelRef = { canceled: false };
+                activeOptimizeCancel = cancelRef; // 暴露给"取消优化"按钮
                 // 显示值单调下降：优化器内部 bestCount 用的是"未合并"矩形数，
                 // 而这里显示的是"合并后"数，两者口径不同——未合并更少的解合并后未必更少。
                 // 因此只在新值严格小于当前显示值时才更新，避免图块数回升。
@@ -3729,10 +3913,16 @@
                     return;
                 }
 
-                // 优化完成：用整个过程中记录到的最优解（合并后口径）刷新，保证最终数字不回升、配置与显示一致。
+                // 优化完成（或取消）：用整个过程中记录到的最优解（合并后口径）刷新，
+                // 保证最终数字不回升、配置与显示一致。取消时保留已找到的当前最优解。
                 outputResult(bestDisplayRects, cols, rows, gameCellSize, alignMode,
-                    { optimizing: false });
+                    { optimizing: false, canceled: cancelRef.canceled });
+            } catch (e) {
+                console.error(e);
+                stopOptimizing(); // 出错就保留首次成功结果，停掉 loading
             } finally {
+                activeOptimizeCancel = null;
+                setGridEditable(true); // 解除优化期间的画板锁定
                 btn.disabled = false;
             }
         }
@@ -3744,6 +3934,19 @@
         function stopOptimizing() {
             const spin = document.getElementById('optSpinner');
             if (spin) spin.style.display = 'none';
+            const cancelBtn = document.getElementById('cancelOptBtn');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+        }
+
+        /**
+         * 中断后台优化：翻转取消标志让 optimizeAsync 的循环尽快退出。
+         * 已找到的最优解会照常写回，画板在 generateJSON 的 finally 中解锁。
+         */
+        function cancelOptimize() {
+            if (!activeOptimizeCancel) return;
+            activeOptimizeCancel.canceled = true;
+            stopOptimizing();
+            showToast('⏹ 已请求停止优化，保留当前最优结果', 'info');
         }
 
         /**
@@ -3788,7 +3991,7 @@
             // 矩形数超过阈值时右上角显示"仍超限"，带 id 便于优化过程中实时同步。
             // 后台仍在优化时，在文字前挂一个旋转 loading 图标；优化完成后移除。
             const spinnerHtml = meta.optimizing
-                ? `<span id="optSpinner" class="opt-spinner"></span>`
+                ? `<span id="optSpinner" class="opt-spinner"></span><button type="button" id="cancelOptBtn" class="btn" style="padding:1px 6px;font-size:11px;margin-left:8px;" onclick="cancelOptimize()">取消优化</button>`
                 : '';
             const warnStyle = resultArray.length > OPTIMIZE_THRESHOLD ? '' : 'display:none;';
             const warnHtml = `<span id="resultWarn" style="${warnStyle}color:#f44336;font-weight:bold;">${spinnerHtml}⚠ 仍超限</span>`;
@@ -4074,17 +4277,33 @@
             updateUndoButtons();
             setDownloadBtnState(false);
 
-            // 加载素材库
+            // 加载素材库（兼容新旧两种存储格式）
             try {
                 setTimeout(() => {
-                    const saved = localStorage.getItem('pixel_assets_lib');
-                    if (saved) {
-                        assetLibrary = pixelAssetsLibConvert(JSON.parse(saved), '1');
+                    const raw = localStorage.getItem(LIB_STORAGE_KEY);
+                    let data = null;
+                    if (raw) {
+                        try { data = JSON.parse(raw); } catch (_) { data = null; }
                     }
-                    // 新增：加载分类列表
-                    const savedCats = localStorage.getItem('pixel_asset_categories');
-                    if (savedCats) {
-                        assetCategories = JSON.parse(savedCats);
+                    const isNewFormat = data && !Array.isArray(data) && Array.isArray(data.assets);
+                    if (isNewFormat) {
+                        // 新格式：分类 + 素材共用一个键
+                        assetLibrary = pixelAssetsLibConvert(data.assets, '1');
+                        if (Array.isArray(data.categories) && data.categories.length) {
+                            assetCategories = data.categories;
+                        }
+                    } else {
+                        // 旧格式：该键只存素材数组；分类在独立旧键里
+                        if (Array.isArray(data)) assetLibrary = pixelAssetsLibConvert(data, '1');
+                        const savedCats = localStorage.getItem(LEGACY_CAT_KEY);
+                        if (savedCats) {
+                            try {
+                                const cats = JSON.parse(savedCats);
+                                if (Array.isArray(cats) && cats.length) assetCategories = cats;
+                            } catch (_) { /* 忽略损坏的旧分类数据 */ }
+                        }
+                        // 迁移到新格式，后续只用一个键
+                        saveLibrary();
                     }
                     renderCategories();
                     renderAssetLibrary();
@@ -4732,7 +4951,10 @@
                     category: category
                 };
                 assetLibrary.push(asset);
-                saveLibrary();
+                if (!saveLibrary()) {
+                    assetLibrary.pop(); // 回滚
+                    return;
+                }
                 renderCategories();
                 renderAssetLibrary();
                 showToast('✅ 已保存到素材库', 'success');
