@@ -2474,6 +2474,11 @@
             let rows = currentGridRows;
             let matrix = currentMatrix;
             const compress = Math.max(1, Math.min(10, parseInt(document.getElementById('inputCompress').value) || 1));
+            // 倍率为 1 时内容不会变化，直接返回，避免无意义的撤销记录与画布重建
+            if (compress === 1) {
+                showToast('压缩倍率为 1，画板无需变化', 'info');
+                return;
+            }
             if (compress > 1) {
                 const remC = cols % compress;
                 const newCols = Math.floor(cols / compress) + (remC >= compress / 2 ? 1 : 0);
